@@ -31,6 +31,92 @@
   });
   mobileMenu.querySelectorAll('a').forEach(link => link.addEventListener('click', closeMenu));
 
+  // ---------- smooth in-page navigation ----------
+  // Eased scrolling driven by JS (CSS smooth scrolling is too quick, and some phones ignore it).
+  // Links to #contacto land with the Instagram button centred, then the button calls for a tap.
+  const contactButton = document.querySelector('.contact-button');
+  const easeInOut = t => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const headerOffset = () => parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+  let scrollRun = 0;
+
+  const targetFor = hash => {
+    if (hash === '#top' || hash === '#') return () => 0;
+    const section = document.getElementById(decodeURIComponent(hash.slice(1)));
+    if (!section) return null;
+    if (section.id === 'contacto' && contactButton) {
+      return () => {
+        const r = contactButton.getBoundingClientRect();
+        return window.scrollY + r.top + r.height / 2 - window.innerHeight / 2;
+      };
+    }
+    return () => window.scrollY + section.getBoundingClientRect().top - headerOffset();
+  };
+
+  const smoothScroll = (target, done) => {
+    const run = ++scrollRun;
+    const startY = window.scrollY;
+    const maxY = () => document.documentElement.scrollHeight - window.innerHeight;
+    const clampY = y => Math.max(0, Math.min(maxY(), y));
+    if (reduceMotion) { window.scrollTo(0, clampY(target())); done?.(); return; }
+    const distance = Math.abs(clampY(target()) - startY);
+    const duration = Math.min(1600, Math.max(800, distance * .55));
+    const cancel = () => { scrollRun++; };
+    const stopOn = ['wheel', 'touchstart', 'keydown'];
+    stopOn.forEach(type => window.addEventListener(type, cancel, { passive: true, once: true }));
+    const cleanup = () => stopOn.forEach(type => window.removeEventListener(type, cancel));
+    document.documentElement.classList.add('js-scrolling');
+    const t0 = performance.now();
+    const step = now => {
+      if (run !== scrollRun) { cleanup(); document.documentElement.classList.remove('js-scrolling'); return; }
+      const t = Math.min(1, (now - t0) / duration);
+      // The target is measured every frame, so photos loading on the way don't make it miss.
+      window.scrollTo(0, startY + (clampY(target()) - startY) * easeInOut(t));
+      if (t < 1) { requestAnimationFrame(step); return; }
+      cleanup();
+      document.documentElement.classList.remove('js-scrolling');
+      done?.();
+    };
+    requestAnimationFrame(step);
+  };
+
+  const callAttention = () => {
+    if (!contactButton) return;
+    contactButton.classList.remove('nudge');
+    void contactButton.offsetWidth; // restart the animation if it is already playing
+    contactButton.classList.add('nudge');
+  };
+  contactButton?.addEventListener('animationend', event => {
+    if (event.animationName === 'nudge-pop') contactButton.classList.remove('nudge');
+  });
+
+  document.addEventListener('click', event => {
+    const link = event.target.closest('a[href^="#"]');
+    if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    const hash = link.getAttribute('href');
+    const target = targetFor(hash);
+    if (!target) return;
+    event.preventDefault();
+    const toContact = hash === '#contacto';
+    if (hash !== '#top' && location.hash !== hash) history.pushState(null, '', hash);
+    if (hash === '#top' && location.hash) history.pushState(null, '', location.pathname + location.search);
+    smoothScroll(target, () => {
+      if (toContact) {
+        callAttention();
+        if (event.detail === 0) contactButton.focus({ preventScroll: true }); // keyboard users land on the button
+      } else if (hash !== '#top') {
+        const section = document.getElementById(hash.slice(1));
+        section.setAttribute('tabindex', '-1');
+        section.focus({ preventScroll: true });
+      }
+    });
+  });
+
+  // A soft, repeating glow while the Instagram button is on screen.
+  if (contactButton && 'IntersectionObserver' in window && !reduceMotion) {
+    new IntersectionObserver(([entry]) => contactButton.classList.toggle('is-live', entry.isIntersecting), { threshold: .6 })
+      .observe(contactButton);
+  }
+
   const progress = document.createElement('div');
   progress.className = 'scroll-progress';
   progress.setAttribute('aria-hidden', 'true');

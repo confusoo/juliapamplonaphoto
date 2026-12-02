@@ -14,4 +14,18 @@
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.intro{display:none}.reveal{opacity:1;transform:none}}
 
 .scroll-progress{position:fixed;z-index:90;top:0;left:0;width:100%;height:2px;background:var(--lime);transform:scaleX(0);transform-origin:left;pointer-events:none}
-
+html.js-scrolling{scroll-behavior:auto}
+[tabindex="-1"]:focus{outline:none}
+.contact-button{position:relative;overflow:hidden;isolation:isolate}
+.contact-button::after{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;background:linear-gradient(105deg,transparent 30%,#ffffffa6 50%,transparent 70%);transform:translateX(-120%);pointer-events:none}
+.contact-button span[data-keep]{display:inline-block;transition:transform .3s var(--ease)}
+.contact-button:hover span[data-keep]{transform:translate(3px,-3px)}
+.contact-button.is-live{animation:glow 2.8s ease-out infinite}
+.contact-button.is-live span[data-keep]{animation:arrow-hint 2.8s var(--ease) infinite}
+.contact-button.nudge{animation:nudge-pop .9s var(--ease),glow 1.1s ease-out 2}
+.contact-button.nudge::after{animation:shine 1.1s .25s var(--ease)}
+@keyframes glow{0%{box-shadow:0 0 0 0 #d2f16ab3}70%,100%{box-shadow:0 0 0 22px #d2f16a00}}
+@keyframes arrow-hint{0%,55%,100%{transform:none}65%{transform:translate(4px,-4px)}80%{transform:translate(-1px,1px)}}
+@keyframes nudge-pop{0%{scale:1}25%{scale:1.12}45%{scale:.96}65%{scale:1.05}85%{scale:.99}100%{scale:1}}
+@keyframes shine{to{transform:translateX(120%)}}
+@media(prefers-reduced-motion:reduce){.contact-button.is-live,.contact-button.nudge,.contact-button.nudge::after,.contact-button.is-live span[data-keep]{animation:none}}
