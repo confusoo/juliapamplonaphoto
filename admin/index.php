@@ -1,6 +1,7 @@
 <?php
 // Painel — phone-first dashboard for juliapamplonaphoto.com
 require_once __DIR__ . '/lib/auth.php';
+require_once __DIR__ . '/lib/upload.php';
 
 header('Cache-Control: no-store');
 header('X-Frame-Options: DENY');
@@ -18,6 +19,7 @@ try {
             'other' => ['user' => $other, 'name' => AUTH_USERS[$other]],
             'csrf' => auth_csrf_token(),
             'portfolio' => store_read(),
+            'maxUploadMb' => (int)(UPLOAD_MAX_BYTES / 1048576),
         ];
     }
 } catch (Throwable $e) {

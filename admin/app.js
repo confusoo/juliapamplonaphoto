@@ -5,8 +5,6 @@
   const boot = JSON.parse(document.getElementById('boot').textContent || '{}');
   const app = document.getElementById('app');
   const API = '/admin/api.php';
-  const MAX_EDGE = 2000;
-  const JPEG_QUALITY = 0.82;
   const UNDO_MS = 6000;
 
   const state = {
@@ -31,6 +29,12 @@
     return el;
   };
   const brand = () => h('span', { class: 'brand' }, h('span', {}, 'j'), '/p', h('span', {}, '.'));
+  const missing = new Set();        // photos the server no longer has (e.g. deleted from GitHub)
+  const thumb = (path, attrs = {}) => {
+    const src = imgSrc(path);
+    if (missing.has(src)) return h('span', { class: 'missing-img', 'aria-hidden': 'true' }, '?');
+    return h('img', { src, alt: '', ...attrs, onerror: () => { if (!missing.has(src)) { missing.add(src); renderList(); } } });
+  };
   const imgSrc = path => !path ? '/assets/favicon.svg' : /^(https?:|blob:|\/)/.test(path) ? path : '/' + path;
   const categoryLabel = id => (state.portfolio?.categories || []).find(c => c.id === id)?.label || 'Sem categoria';
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -52,7 +56,7 @@
         xhr.onload = () => (xhr.status >= 200 && xhr.status < 300) ? resolve(xhr.response || {}) : reject(new ApiError(xhr.status, xhr.response));
         xhr.onerror = () => reject(new ApiError(0, { error: 'offline' }));
         xhr.ontimeout = xhr.onerror;
-        xhr.timeout = 120000;
+        xhr.timeout = 0; // big originals on slow mobile data can take minutes; onerror still catches drops
         xhr.send(form);
       });
     }
@@ -72,6 +76,7 @@
 
   function signedIn(data) {
     Object.assign(state, { user: data.user, name: data.name, other: data.other, csrf: data.csrf, portfolio: data.portfolio });
+    if (data.maxUploadMb) boot.maxUploadMb = data.maxUploadMb;
     history.replaceState(null, '', '/admin/');
     renderMain();
   }
@@ -103,7 +108,7 @@
     let retry = 1000;
     while (queue.length) {
       const job = queue[0];
-      status('A guardar…', 'ok', { ms: 0 });
+      status(job.label ? job.label() : 'A guardar…', 'ok', { ms: 0 });
       try {
         const data = await job.send();
         queue.shift();
@@ -138,6 +143,7 @@
       }
     }
     running = false;
+    if (afterQueue.length) { afterQueue.splice(0).forEach(fn => fn()); return; }
     if (!statusEl?.querySelector('button')) status('Feito ✓', 'ok');
   }
 
@@ -213,79 +219,70 @@
     enqueue({ send: () => api('update', { id, fields }) });
   }
 
-  // ---------- uploads ----------
-  async function resize(file) {
-    let source;
-    try {
-      source = await createImageBitmap(file, { imageOrientation: 'from-image' });
-    } catch {
-      source = await new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = reject;
-        img.src = URL.createObjectURL(file);
-      });
-    }
-    const w0 = source.width || source.naturalWidth, h0 = source.height || source.naturalHeight;
-    if (!w0 || !h0) throw new Error('decode');
-    const scale = Math.min(1, MAX_EDGE / Math.max(w0, h0));
-    const w = Math.round(w0 * scale), hgt = Math.round(h0 * scale);
-    const canvas = document.createElement('canvas');
-    canvas.width = w; canvas.height = hgt;
-    const ctx = canvas.getContext('2d');
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(source, 0, 0, w, hgt);
-    source.close?.();
-    const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', JPEG_QUALITY));
-    if (!blob) throw new Error('encode');
-    const layout = hgt / w > 1.2 ? 'tall' : w / hgt > 1.8 ? 'wide' : '';
-    return { blob, layout };
+  // ---------- uploads (camera originals, untouched; the server makes the web versions) ----------
+  const MAX_UPLOAD = (boot.maxUploadMb || 60) * 1024 * 1024;
+  const WIFI_TIP_BYTES = 100 * 1024 * 1024;
+  const mb = bytes => `${Math.max(1, Math.round(bytes / 1048576))} MB`;
+  const batch = { total: 0, done: 0, bytes: 0 };
+
+  function batchLabel(entry) {
+    const pct = Math.round((entry.progress || 0) * 100);
+    const n = batch.total > 1 ? `A enviar ${batch.done + 1} de ${batch.total} · ${mb(batch.bytes)}` : `A enviar ${mb(entry.file.size)}`;
+    const tip = batch.bytes > WIFI_TIP_BYTES ? ' · melhor com Wi-Fi' : '';
+    return pct >= 100 ? 'A preparar a fotografia…' : `${n} · ${pct}%${tip}`;
   }
 
   async function addFiles(fileList) {
     const files = [...fileList];
     if (!files.length) return;
-    // Show every new card straight away, newest first in the order picked.
+    const bytes = files.reduce((sum, f) => sum + f.size, 0);
+    if (batch.done >= batch.total) Object.assign(batch, { total: 0, done: 0, bytes: 0 });
+    batch.total += files.length;
+    batch.bytes += bytes;
     const entries = files.map(file => {
       const id = newId();
-      const entry = { id, file, preview: URL.createObjectURL(file), status: 'preparing', progress: 0 };
+      const tooBig = file.size > MAX_UPLOAD;
+      const entry = { id, file, preview: URL.createObjectURL(file), status: tooBig ? 'error' : 'waiting', progress: 0,
+        error: tooBig ? `Demasiado grande (máx. ${boot.maxUploadMb || 60} MB)` : '' };
       state.uploads.set(id, entry);
+      if (tooBig) batch.done++;
       return entry;
     });
     renderList();
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    for (const entry of entries.reverse()) await uploadOne(entry); // reverse so the first picked ends on top
+    for (const entry of entries.reverse()) if (entry.status !== 'error') await uploadOne(entry); // first picked ends on top
   }
 
-  async function uploadOne(entry) {
-    let prepared;
-    try {
-      prepared = await resize(entry.file);
-    } catch {
-      entry.status = 'error';
-      entry.error = 'Formato não suportado';
-      renderList();
-      return;
-    }
+  function uploadJob({ action, fields, file, entry, onDone, onFail }) {
+    return {
+      label: () => batchLabel(entry),
+      send: () => {
+        const form = new FormData();
+        for (const [k, v] of Object.entries(fields)) form.set(k, v);
+        form.set('file', file, file.name || 'foto.jpg');
+        return api(action, {}, {
+          form, onProgress: p => {
+            entry.progress = p;
+            const ring = document.querySelector(`[data-ring="${entry.id}"]`);
+            if (ring) ring.textContent = p >= 1 ? '…' : `${Math.round(p * 100)}%`;
+            status(batchLabel(entry), 'ok', { ms: 0 });
+          },
+        });
+      },
+      done: onDone,
+      failed: onFail,
+    };
+  }
+
+  function uploadOne(entry) {
     entry.status = 'uploading';
     renderList();
-    await new Promise(resolve => {
-      enqueue({
-        send: () => {
-          const form = new FormData();
-          form.set('id', entry.id);
-          form.set('title', 'Nova fotografia');
-          form.set('layout', prepared.layout);
-          form.set('file', prepared.blob, `${entry.id}.jpg`);
-          return api('upload', {}, {
-            form, onProgress: p => {
-              entry.progress = p;
-              const ring = document.querySelector(`[data-ring="${entry.id}"]`);
-              if (ring) ring.textContent = `${Math.round(p * 100)}%`;
-            },
-          });
-        },
-        done: data => {
+    return new Promise(resolve => {
+      enqueue(uploadJob({
+        action: 'upload', entry, file: entry.file,
+        fields: { id: entry.id, title: 'Nova fotografia' },
+        onDone: data => {
+          batch.done++;
           state.uploads.delete(entry.id);
           URL.revokeObjectURL(entry.preview);
           if (queue.length) { // more edits pending: keep optimistic state, just insert the new card
@@ -295,15 +292,59 @@
           renderList(entry.id);
           resolve();
         },
-        failed: e => {
+        onFail: e => {
+          batch.done++;
           entry.status = 'error';
           entry.error = e.data?.error || 'Não foi possível enviar';
           renderList();
           resolve();
         },
-      });
+      }));
     });
   }
+
+  function opReplace(id, file, onState) {
+    if (file.size > MAX_UPLOAD) { status(`Demasiado grande (máx. ${boot.maxUploadMb || 60} MB)`, 'err', { ms: 4000 }); return; }
+    const entry = { id: `replace-${id}`, file, progress: 0 };
+    Object.assign(batch, { total: 1, done: 0, bytes: file.size });
+    onState?.('uploading', entry);
+    enqueue(uploadJob({
+      action: 'replace', entry, file, fields: { id },
+      onDone: data => {
+        batch.done = 1;
+        if (queue.length) {
+          const fresh = data.portfolio.projects.find(p => p.id === id);
+          const i = findIndex(id);
+          if (fresh && i >= 0) state.portfolio.projects[i] = fresh;
+          state.portfolio.heroImage = data.portfolio.heroImage;
+          state.portfolio.aboutImage = data.portfolio.aboutImage;
+        }
+        onState?.('done', entry);
+        renderList(id);
+        afterRun(() => status('Fotografia trocada', 'ok', { ms: UNDO_MS, action: { label: 'Anular', run: () => {
+          enqueue({ send: () => api('undo_replace', { id }) });
+        } } }));
+      },
+      onFail: e => { batch.done = 1; onState?.('error', entry, e.data?.error); },
+    }));
+  }
+
+  function opFeature(id, which) {
+    const card = state.portfolio.projects[findIndex(id)];
+    if (!card) return;
+    state.portfolio[which === 'hero' ? 'heroImage' : 'aboutImage'] = card.imageLarge || card.image;
+    renderList();
+    enqueue({
+      send: () => api('set_feature', { id, which }),
+      done: () => afterRun(() => status(which === 'hero' ? 'Agora é a capa do site' : 'Agora está na secção Sobre', 'ok', {
+        ms: UNDO_MS, action: { label: 'Anular', run: () => enqueue({ send: () => api('undo_feature', { which }) }) },
+      })),
+    });
+  }
+
+  // Show a toast once the queue has finished (so "Feito ✓" doesn't replace it).
+  const afterQueue = [];
+  function afterRun(fn) { afterQueue.push(fn); }
 
   // ---------- views ----------
   function pwField(id, autocomplete, label) {
@@ -429,11 +470,15 @@
       const label = p.title || 'Sem título';
       rows.push(h('article', { class: `card${hidden ? ' hidden-card' : ''}${p.id === flashId ? ' flash' : ''}`, 'data-id': p.id },
         h('button', { class: 'thumb', type: 'button', 'aria-label': `Editar ${label}`, onclick: () => openEditor(p.id) },
-          h('img', { src: imgSrc(p.image), alt: '', loading: i > 6 ? 'lazy' : 'eager', decoding: 'async' })),
+          thumb(p.image, { loading: i > 6 ? 'lazy' : 'eager', decoding: 'async' })),
         h('div', { class: 'body' },
           h('button', { class: 'open', type: 'button', onclick: () => openEditor(p.id) },
             h('span', { class: 't' }, label),
-            h('span', { class: 'c' }, categoryLabel(p.category), hidden ? h('span', { class: 'tag' }, 'Escondida') : null)),
+            h('span', { class: 'c' }, categoryLabel(p.category),
+              hidden ? h('span', { class: 'tag' }, 'Escondida') : null,
+              missing.has(imgSrc(p.image)) ? h('span', { class: 'tag warn' }, 'Fotografia em falta — toca para trocar') : null,
+              [p.image, p.imageLarge].includes(state.portfolio.heroImage) ? h('span', { class: 'tag feat' }, 'Capa') : null,
+              [p.image, p.imageLarge].includes(state.portfolio.aboutImage) ? h('span', { class: 'tag feat' }, 'Sobre') : null)),
           h('div', { class: 'actions' },
             h('button', { type: 'button', 'aria-label': `Subir ${label}`, disabled: i === 0, onclick: () => opMove(p.id, -1) }, '↑'),
             h('button', { type: 'button', 'aria-label': `Descer ${label}`, disabled: i === projects.length - 1, onclick: () => opMove(p.id, 1) }, '↓'),
@@ -477,8 +522,39 @@
       return el;
     };
     const cats = h('select', {}, ...(state.portfolio.categories || []).map(c => h('option', { value: c.id, selected: c.id === values.category }, c.label)));
+    const photo = h('img', { class: 'sheet-photo', src: imgSrc(card.imageLarge || card.image), alt: '' });
+    const photoState = h('span', { class: 'photo-state', hidden: true });
+    const swapInput = h('input', { type: 'file', accept: 'image/*', class: 'sr', onchange: e => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      const preview = URL.createObjectURL(file);
+      photo.src = preview;
+      opReplace(id, file, (phase, entry, error) => {
+        photoState.hidden = phase === 'done';
+        if (phase === 'uploading') photoState.textContent = 'A enviar…';
+        if (phase === 'done') { URL.revokeObjectURL(preview); refreshFeatures(); }
+        if (phase === 'error') { photoState.textContent = error || 'Não foi possível trocar'; photo.src = imgSrc(card.imageLarge || card.image); }
+      });
+    } });
+    const isFeature = which => {
+      const cur = state.portfolio[which === 'hero' ? 'heroImage' : 'aboutImage'];
+      const c = state.portfolio.projects.find(p => p.id === id) || card;
+      return !!cur && (cur === c.image || cur === c.imageLarge);
+    };
+    const heroBtn = h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => { opFeature(id, 'hero'); refreshFeatures(); } });
+    const aboutBtn = h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => { opFeature(id, 'about'); refreshFeatures(); } });
+    function refreshFeatures() {
+      heroBtn.textContent = isFeature('hero') ? '✓ Capa do site' : 'Usar como capa';
+      aboutBtn.textContent = isFeature('about') ? '✓ Secção Sobre' : 'Usar na secção Sobre';
+      heroBtn.disabled = isFeature('hero');
+      aboutBtn.disabled = isFeature('about');
+    }
+    refreshFeatures();
     const dlg = sheet(
-      h('img', { class: 'sheet-photo', src: imgSrc(card.image), alt: '' }),
+      h('div', { class: 'photo-wrap' }, photo, photoState,
+        h('label', { class: 'swap' }, swapInput, '⇄ Trocar fotografia')),
+      h('div', { class: 'row features' }, heroBtn, aboutBtn),
       h('label', { class: 'f' }, 'Título', bind(h('input', { type: 'text', value: values.title, maxlength: 120, enterkeyhint: 'done' }), 'title')),
       h('label', { class: 'f' }, 'Legenda', bind(h('input', { type: 'text', value: values.note, maxlength: 300, placeholder: 'Ex.: Casamento · Costa da Caparica', enterkeyhint: 'done' }), 'note')),
       h('label', { class: 'f' }, 'Categoria', bind(cats, 'category')),
