@@ -14,9 +14,9 @@ Abre `https://juliapamplonaphoto.com/admin` no telemóvel.
 
 ### Onde fica o conteúdo
 
-As fotografias e a lista de cartões ficam no servidor em `painel-data/`, **fora** de `public_html`. Por isso os deploys do GitHub nunca as apagam. O `portfolio.json` do repositório serve só como ponto de partida (na primeira vez) e como reserva se `content.php` falhar.
+As fotografias, os originais e a lista de cartões ficam no servidor em `~/painel-data/juliapamplonaphoto/` (pasta pessoal da conta de alojamento), **fora** de qualquer pasta de deploy. Por isso os deploys do GitHub nunca as apagam. Na primeira execução, o Painel copia para lá os dados que encontrar em pastas de versões anteriores. O `portfolio.json` do repositório serve só como ponto de partida (na primeira vez) e como reserva se `content.php` falhar.
 
-Os segredos (hashes das palavras-passe, sessões e convites) também ficam em `painel-data/` e nunca vão para o Git.
+Os segredos (hashes das palavras-passe, sessões e convites) também ficam nessa pasta e nunca vão para o Git.
 
 - `content.php`: conteúdo atual da galeria (lido pelo `script.js`).
 - `photo.php?f=…`: fotografias enviadas pelo Painel.

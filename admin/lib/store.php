@@ -18,19 +18,29 @@ function store_reset_cache(): void { $GLOBALS['store_dir_cache'] = null; }
 
 function store_repo_root(): string { return dirname(__DIR__, 2); }
 
-/** Absolute path of the data folder; creates it (and photos/, trash/) if missing. */
+const STORE_SITE = 'juliapamplonaphoto';
+
+/** The hosting account's home folder: the same no matter where a deploy puts the site. */
+function store_home(): string {
+    if (getenv('PAINEL_HOME')) return rtrim(getenv('PAINEL_HOME'), '/');
+    if (function_exists('posix_getpwuid') && function_exists('posix_geteuid')) {
+        $home = posix_getpwuid(posix_geteuid())['dir'] ?? '';
+        if ($home && is_dir($home)) return rtrim($home, '/');
+    }
+    return rtrim((string)(getenv('HOME') ?: dirname(store_repo_root(), 3)), '/');
+}
+
+/** Absolute path of the data folder; creates it (and photos/, originals/, trash/) if missing. */
 function store_dir(): string {
     if ($GLOBALS['store_dir_cache']) return $GLOBALS['store_dir_cache'];
-    $candidates = [];
-    if (getenv('PAINEL_DATA')) {
-        $candidates[] = getenv('PAINEL_DATA');
-    } else {
-        $candidates[] = dirname(store_repo_root()) . '/painel-data';  // outside public_html
-        $candidates[] = store_repo_root() . '/painel-data';           // fallback inside, denied by .htaccess
-    }
+    $candidates = getenv('PAINEL_DATA')
+        ? [getenv('PAINEL_DATA')]
+        : [store_home() . '/painel-data/' . STORE_SITE,       // outside every deploy folder
+           store_repo_root() . '/painel-data'];                // last resort, denied by .htaccess
     foreach ($candidates as $dir) {
         if (!is_dir($dir) && !@mkdir($dir, 0750, true)) continue;
         if (!is_writable($dir)) continue;
+        if (!getenv('PAINEL_DATA')) store_migrate_legacy($dir);
         foreach (['photos', 'originals', 'trash'] as $sub) if (!is_dir("$dir/$sub")) @mkdir("$dir/$sub", 0750);
         if (str_starts_with($dir, store_repo_root() . '/') && !is_file("$dir/.htaccess")) {
             file_put_contents("$dir/.htaccess", "Require all denied\n");
@@ -38,6 +48,43 @@ function store_dir(): string {
         return $GLOBALS['store_dir_cache'] = $dir;
     }
     throw new RuntimeException('Painel: no writable data folder');
+}
+
+/** Where earlier versions kept the data: next to whichever folder a deploy used. */
+function store_legacy_dirs(): array {
+    if (getenv('PAINEL_LEGACY_GLOB')) return glob(getenv('PAINEL_LEGACY_GLOB'), GLOB_ONLYDIR) ?: [];
+    $repo = store_repo_root();
+    $home = store_home();
+    $patterns = [dirname($repo) . '/painel-data', dirname($repo, 2) . '/*/painel-data', dirname($repo, 3) . '/*/*/painel-data',
+                 "$home/domains/*/painel-data", "$home/domains/*/*/painel-data", "$home/*/painel-data"];
+    $dirs = [];
+    foreach ($patterns as $pattern) foreach (glob($pattern, GLOB_ONLYDIR) ?: [] as $d) $dirs[realpath($d) ?: $d] = true;
+    return array_keys($dirs);
+}
+
+/** First run in the stable folder: copy the newest earlier data (accounts, cards, photos) across, once. */
+function store_migrate_legacy(string $dir): void {
+    if (is_file("$dir/portfolio.json") || is_file("$dir/.migrated-from")) return;
+    $best = null; $bestTime = -1;
+    foreach (store_legacy_dirs() as $old) {
+        if ((realpath($old) ?: $old) === (realpath($dir) ?: $dir) || !is_file("$old/portfolio.json")) continue;
+        $t = max(filemtime("$old/portfolio.json"), is_file("$old/users.json") ? filemtime("$old/users.json") : 0);
+        if ($t > $bestTime) { $best = $old; $bestTime = $t; }
+    }
+    if ($best) {
+        store_copy_tree($best, $dir);
+        error_log("Painel: migrated data from $best");
+    }
+    file_put_contents("$dir/.migrated-from", ($best ?? 'none') . "\n");
+}
+
+function store_copy_tree(string $from, string $to): void {
+    foreach (scandir($from) ?: [] as $name) {
+        if ($name === '.' || $name === '..' || $name === '.lock' || $name === '.auth-lock' || $name === '.htaccess') continue;
+        $src = "$from/$name"; $dst = "$to/$name";
+        if (is_dir($src)) { if (!is_dir($dst)) mkdir($dst, 0750, true); store_copy_tree($src, $dst); }
+        elseif (!is_file($dst)) { copy($src, $dst); touch($dst, filemtime($src)); }
+    }
 }
 
 function store_write_json(string $path, $data): void {
