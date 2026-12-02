@@ -106,7 +106,7 @@ function test_png_and_heic_accepted() {
 }
 
 function test_photo_whitelist_accepts_sizes() {
-    define('PAINEL_NO_RUN', true);
+    if (!defined('PAINEL_NO_RUN')) define('PAINEL_NO_RUN', true);
     require_once __DIR__ . '/../photo.php';
     $h = str_repeat('ab', 16);
     foreach (["$h-1600.jpg", "$h-3200.jpg", "$h.jpg"] as $n) file_put_contents(store_dir() . "/photos/$n", 'x');

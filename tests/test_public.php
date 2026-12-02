@@ -1,5 +1,5 @@
 <?php
-define('PAINEL_NO_RUN', true);
+if (!defined('PAINEL_NO_RUN')) define('PAINEL_NO_RUN', true);
 require_once __DIR__ . '/../photo.php';
 require_once __DIR__ . '/../content.php';
 

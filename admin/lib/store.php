@@ -31,7 +31,7 @@ function store_dir(): string {
     foreach ($candidates as $dir) {
         if (!is_dir($dir) && !@mkdir($dir, 0750, true)) continue;
         if (!is_writable($dir)) continue;
-        foreach (['photos', 'trash'] as $sub) if (!is_dir("$dir/$sub")) @mkdir("$dir/$sub", 0750);
+        foreach (['photos', 'originals', 'trash'] as $sub) if (!is_dir("$dir/$sub")) @mkdir("$dir/$sub", 0750);
         if (str_starts_with($dir, store_repo_root() . '/') && !is_file("$dir/.htaccess")) {
             file_put_contents("$dir/.htaccess", "Require all denied\n");
         }
