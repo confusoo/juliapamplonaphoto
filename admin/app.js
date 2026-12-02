@@ -1,0 +1,525 @@
+// Painel — phone-first dashboard. No build step, no dependencies.
+(() => {
+  'use strict';
+
+  const boot = JSON.parse(document.getElementById('boot').textContent || '{}');
+  const app = document.getElementById('app');
+  const API = '/admin/api.php';
+  const MAX_EDGE = 2000;
+  const JPEG_QUALITY = 0.82;
+  const UNDO_MS = 6000;
+
+  const state = {
+    user: boot.user || null,
+    name: boot.name || '',
+    other: boot.other || null,
+    csrf: boot.csrf || '',
+    portfolio: boot.portfolio || null, // what the screen shows (server state + optimistic changes)
+    uploads: new Map(),                 // id -> { file, preview, status, progress, meta }
+  };
+
+  // ---------- small helpers ----------
+  const h = (tag, attrs = {}, ...children) => {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v === false || v == null) continue;
+      if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      else if (k === 'class') el.className = v;
+      else el.setAttribute(k, v === true ? '' : v);
+    }
+    for (const c of children.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : String(c));
+    return el;
+  };
+  const brand = () => h('span', { class: 'brand' }, h('span', {}, 'j'), '/p', h('span', {}, '.'));
+  const imgSrc = path => !path ? '/assets/favicon.svg' : /^(https?:|blob:|\/)/.test(path) ? path : '/' + path;
+  const categoryLabel = id => (state.portfolio?.categories || []).find(c => c.id === id)?.label || 'Sem categoria';
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const newId = () => `foto-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+
+  class ApiError extends Error {
+    constructor(status, data) { super(data?.error || 'Erro'); this.status = status; this.data = data || {}; }
+  }
+
+  async function api(action, body = {}, { form = null, onProgress = null } = {}) {
+    if (form) {
+      // XHR so we can show upload progress.
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', `${API}?a=${action}`);
+        xhr.setRequestHeader('X-CSRF-Token', state.csrf);
+        xhr.responseType = 'json';
+        if (onProgress) xhr.upload.onprogress = e => e.lengthComputable && onProgress(e.loaded / e.total);
+        xhr.onload = () => (xhr.status >= 200 && xhr.status < 300) ? resolve(xhr.response || {}) : reject(new ApiError(xhr.status, xhr.response));
+        xhr.onerror = () => reject(new ApiError(0, { error: 'offline' }));
+        xhr.ontimeout = xhr.onerror;
+        xhr.timeout = 120000;
+        xhr.send(form);
+      });
+    }
+    let res;
+    try {
+      res = await fetch(`${API}?a=${action}`, {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': state.csrf },
+        body: JSON.stringify(body),
+      });
+    } catch { throw new ApiError(0, { error: 'offline' }); }
+    let data = {};
+    try { data = await res.json(); } catch { /* non-JSON */ }
+    if (!res.ok) throw new ApiError(res.status, data);
+    return data;
+  }
+
+  function signedIn(data) {
+    Object.assign(state, { user: data.user, name: data.name, other: data.other, csrf: data.csrf, portfolio: data.portfolio });
+    history.replaceState(null, '', '/admin/');
+    renderMain();
+  }
+
+  // ---------- status pill ----------
+  let statusEl, statusTimer;
+  function status(text, tone = 'ok', { action = null, ms = 1600 } = {}) {
+    if (!statusEl) { statusEl = h('div', { class: 'status', role: 'status', hidden: true }); document.body.append(statusEl); }
+    clearTimeout(statusTimer);
+    statusEl.className = `status ${tone}`;
+    statusEl.replaceChildren(h('span', {}, text));
+    if (action) statusEl.append(h('button', { type: 'button', onclick: action.run }, action.label));
+    statusEl.hidden = false;
+    if (ms) statusTimer = setTimeout(() => { statusEl.hidden = true; }, ms);
+  }
+
+  // ---------- save queue: one request at a time, retries when offline ----------
+  const queue = [];
+  let running = false;
+
+  function enqueue(job) {
+    queue.push(job);
+    run();
+  }
+
+  async function run() {
+    if (running) return;
+    running = true;
+    let retry = 1000;
+    while (queue.length) {
+      const job = queue[0];
+      status('A guardar…', 'ok', { ms: 0 });
+      try {
+        const data = await job.send();
+        queue.shift();
+        retry = 1000;
+        job.done?.(data);
+        if (data.portfolio && !queue.length) adoptServer(data.portfolio);
+      } catch (e) {
+        if (e.status === 0) {                       // offline: wait and try the same job again
+          status('Sem ligação — a tentar de novo', 'err', { ms: 0 });
+          await sleep(retry);
+          retry = Math.min(retry * 2, 30000);
+          continue;
+        }
+        queue.shift();
+        if (e.status === 401) { queue.length = 0; running = false; renderLogin('A tua sessão terminou. Entra de novo.'); return; }
+        if (e.status === 403) { queue.length = 0; running = false; status('Sessão desatualizada — a recarregar…', 'err', { ms: 0 }); setTimeout(() => location.reload(), 1200); return; }
+        job.failed?.(e);
+        if (e.status === 404) { if (e.data.portfolio && !queue.length) adoptServer(e.data.portfolio); continue; } // someone else already changed it
+        if (e.data.portfolio && !queue.length) adoptServer(e.data.portfolio);
+        status(e.data.error || 'Não foi possível guardar.', 'err', { ms: 4000 });
+        continue;
+      }
+    }
+    running = false;
+    if (!statusEl?.querySelector('button')) status('Feito ✓', 'ok');
+  }
+
+  function adoptServer(portfolio) {
+    state.portfolio = portfolio;
+    renderList();
+  }
+
+  window.addEventListener('beforeunload', e => {
+    const busy = queue.length || [...state.uploads.values()].some(u => u.status !== 'error');
+    if (busy) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  // ---------- operations (optimistic, then queued) ----------
+  const findIndex = id => state.portfolio.projects.findIndex(p => p.id === id);
+
+  function opMove(id, delta) {
+    const i = findIndex(id);
+    const to = i + delta;
+    if (i < 0 || to < 0 || to >= state.portfolio.projects.length) return;
+    const [card] = state.portfolio.projects.splice(i, 1);
+    state.portfolio.projects.splice(to, 0, card);
+    renderList(id);
+    enqueue({ send: () => api('move', { id, to }) });
+  }
+
+  function opToggle(id) {
+    const card = state.portfolio.projects[findIndex(id)];
+    if (!card) return;
+    card.visible = card.visible === false;
+    renderList();
+    enqueue({ send: () => api('toggle', { id }) });
+  }
+
+  function opDelete(id) {
+    const i = findIndex(id);
+    if (i < 0) return;
+    const [card] = state.portfolio.projects.splice(i, 1);
+    renderList();
+    let undone = false;
+    enqueue({ send: () => api('delete', { id }) });
+    status('Fotografia removida', 'ok', {
+      ms: UNDO_MS,
+      action: {
+        label: 'Anular', run: () => {
+          if (undone) return;
+          undone = true;
+          state.portfolio.projects.splice(Math.min(i, state.portfolio.projects.length), 0, card);
+          renderList(id);
+          enqueue({ send: () => api('undo', { id }) });
+        },
+      },
+    });
+  }
+
+  function opUpdate(id, fields) {
+    const card = state.portfolio.projects[findIndex(id)];
+    if (!card) return;
+    Object.assign(card, fields);
+    renderList();
+    enqueue({ send: () => api('update', { id, fields }) });
+  }
+
+  // ---------- uploads ----------
+  async function resize(file) {
+    let source;
+    try {
+      source = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    } catch {
+      source = await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = URL.createObjectURL(file);
+      });
+    }
+    const w0 = source.width || source.naturalWidth, h0 = source.height || source.naturalHeight;
+    if (!w0 || !h0) throw new Error('decode');
+    const scale = Math.min(1, MAX_EDGE / Math.max(w0, h0));
+    const w = Math.round(w0 * scale), hgt = Math.round(h0 * scale);
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = hgt;
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(source, 0, 0, w, hgt);
+    source.close?.();
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', JPEG_QUALITY));
+    if (!blob) throw new Error('encode');
+    const layout = hgt / w > 1.2 ? 'tall' : w / hgt > 1.8 ? 'wide' : '';
+    return { blob, layout };
+  }
+
+  async function addFiles(fileList) {
+    const files = [...fileList];
+    if (!files.length) return;
+    // Show every new card straight away, newest first in the order picked.
+    const entries = files.map(file => {
+      const id = newId();
+      const entry = { id, file, preview: URL.createObjectURL(file), status: 'preparing', progress: 0 };
+      state.uploads.set(id, entry);
+      return entry;
+    });
+    renderList();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    for (const entry of entries.reverse()) await uploadOne(entry); // reverse so the first picked ends on top
+  }
+
+  async function uploadOne(entry) {
+    let prepared;
+    try {
+      prepared = await resize(entry.file);
+    } catch {
+      entry.status = 'error';
+      entry.error = 'Formato não suportado';
+      renderList();
+      return;
+    }
+    entry.status = 'uploading';
+    renderList();
+    await new Promise(resolve => {
+      enqueue({
+        send: () => {
+          const form = new FormData();
+          form.set('id', entry.id);
+          form.set('title', 'Nova fotografia');
+          form.set('layout', prepared.layout);
+          form.set('file', prepared.blob, `${entry.id}.jpg`);
+          return api('upload', {}, {
+            form, onProgress: p => {
+              entry.progress = p;
+              const ring = document.querySelector(`[data-ring="${entry.id}"]`);
+              if (ring) ring.textContent = `${Math.round(p * 100)}%`;
+            },
+          });
+        },
+        done: data => {
+          state.uploads.delete(entry.id);
+          URL.revokeObjectURL(entry.preview);
+          if (queue.length) { // more edits pending: keep optimistic state, just insert the new card
+            const card = data.portfolio.projects.find(p => p.id === entry.id);
+            if (card && findIndex(entry.id) < 0) state.portfolio.projects.unshift(card);
+          }
+          renderList(entry.id);
+          resolve();
+        },
+        failed: e => {
+          entry.status = 'error';
+          entry.error = e.data?.error || 'Não foi possível enviar';
+          renderList();
+          resolve();
+        },
+      });
+    });
+  }
+
+  // ---------- views ----------
+  function pwField(id, autocomplete, label) {
+    const input = h('input', { id, type: 'password', autocomplete, required: true, minlength: autocomplete === 'new-password' ? 10 : null, enterkeyhint: 'go' });
+    const toggle = h('button', { type: 'button', 'aria-label': 'Mostrar palavra-passe', onclick: () => {
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      toggle.textContent = show ? 'Esconder' : 'Mostrar';
+    } }, 'Mostrar');
+    return h('label', { class: 'field', for: id }, label, h('div', { class: 'pw' }, input, toggle));
+  }
+
+  function renderLogin(message = '') {
+    document.title = 'Entrar — Painel';
+    const remembered = localStorage.getItem('painel:user') || '';
+    const err = h('p', { class: 'form-error', role: 'alert' }, message);
+    const who = h('fieldset', { class: 'who' }, h('legend', {}, 'Quem és?'),
+      ...[['gustavo', 'Gustavo'], ['julia', 'Júlia']].map(([v, label]) =>
+        h('label', {}, h('input', { type: 'radio', name: 'user', value: v, checked: v === remembered, required: true }), h('span', {}, label))));
+    const pw = pwField('password', 'current-password', 'Palavra-passe');
+    const remember = h('input', { type: 'checkbox', checked: true });
+    const submit = h('button', { class: 'btn btn-lime', type: 'submit' }, 'Entrar');
+    const hiddenUser = h('input', { type: 'text', name: 'username', autocomplete: 'username', class: 'sr', tabindex: '-1', 'aria-hidden': 'true', value: remembered });
+    who.addEventListener('change', e => { hiddenUser.value = e.target.value; pw.querySelector('input').focus(); });
+
+    const form = h('form', { novalidate: true, onsubmit: async e => {
+      e.preventDefault();
+      const user = form.querySelector('input[name=user]:checked')?.value;
+      const password = pw.querySelector('input').value;
+      if (!user) { err.textContent = 'Escolhe o teu nome.'; return; }
+      if (!password) { err.textContent = 'Escreve a tua palavra-passe.'; pw.querySelector('input').focus(); return; }
+      submit.disabled = true; submit.textContent = 'A entrar…'; err.textContent = '';
+      try {
+        const data = await api('login', { user, password, remember: remember.checked });
+        localStorage.setItem('painel:user', user);
+        signedIn(data);
+      } catch (ex) {
+        err.textContent = ex.status === 0 ? 'Sem ligação à internet.' : (ex.data.error || 'Não foi possível entrar.');
+        submit.disabled = false; submit.textContent = 'Entrar';
+        pw.querySelector('input').select();
+      }
+    } }, hiddenUser, who, pw, h('label', { class: 'check' }, remember, 'Manter sessão iniciada'), err, submit);
+
+    app.replaceChildren(h('section', { class: 'auth' }, brand(),
+      h('h1', {}, 'Olá de novo.'), h('p', { class: 'lead' }, 'Entra para gerir as fotografias do site.'), form));
+    if (remembered) pw.querySelector('input').focus();
+  }
+
+  async function renderInvite(token) {
+    document.title = 'Bem-vinda — Painel';
+    app.replaceChildren(h('section', { class: 'auth' }, brand(), h('p', { class: 'lead' }, 'A abrir o convite…')));
+    let who;
+    try { who = await api('invite_check', { token }); }
+    catch (ex) {
+      app.replaceChildren(h('section', { class: 'auth' }, brand(), h('h1', {}, 'Este link já não serve.'),
+        h('p', { class: 'lead' }, ex.status === 0 ? 'Sem ligação à internet. Tenta de novo.' : 'Já foi usado ou expirou. Pede um link novo a quem to enviou — ou entra com a tua palavra-passe.'),
+        h('a', { class: 'btn btn-lime', href: '/admin/' }, 'Ir para a entrada')));
+      return;
+    }
+    const err = h('p', { class: 'form-error', role: 'alert' });
+    const pw = pwField('new-password', 'new-password', 'Palavra-passe nova');
+    const submit = h('button', { class: 'btn btn-lime', type: 'submit' }, 'Guardar e entrar');
+    const form = h('form', { novalidate: true, onsubmit: async e => {
+      e.preventDefault();
+      const password = pw.querySelector('input').value;
+      if (password.length < 10) { err.textContent = 'Usa pelo menos 10 caracteres — uma frase curta funciona bem.'; return; }
+      submit.disabled = true; submit.textContent = 'A guardar…';
+      try {
+        const data = await api('invite_accept', { token, password });
+        localStorage.setItem('painel:user', data.user);
+        signedIn(data);
+        status(`Bem-vind${data.user === 'julia' ? 'a' : 'o'}, ${data.name} ✓`, 'ok', { ms: 2500 });
+      } catch (ex) {
+        err.textContent = ex.status === 0 ? 'Sem ligação à internet.' : (ex.data.error || 'Não foi possível guardar.');
+        submit.disabled = false; submit.textContent = 'Guardar e entrar';
+      }
+    } },
+      h('input', { type: 'text', autocomplete: 'username', class: 'sr', tabindex: '-1', 'aria-hidden': 'true', value: who.user }),
+      pw, h('p', { class: 'hint' }, 'Pelo menos 10 caracteres. Uma frase curta é fácil de lembrar.'), err, submit);
+    app.replaceChildren(h('section', { class: 'auth' }, brand(),
+      h('h1', {}, 'Olá, ', h('em', {}, who.name), '.'),
+      h('p', { class: 'lead' }, 'Escolhe a tua palavra-passe. Vais ficar com a sessão iniciada neste telemóvel.'), form));
+    pw.querySelector('input').focus();
+  }
+
+  let listEl;
+  function renderMain() {
+    document.title = 'Painel — Júlia Pamplona';
+    const picker = h('input', { type: 'file', accept: 'image/*', multiple: true, onchange: e => { addFiles(e.target.files); e.target.value = ''; } });
+    listEl = h('div', { id: 'cards' });
+    app.replaceChildren(
+      h('header', { class: 'top' },
+        h('div', { class: 'title' }, brand(), h('strong', {}, 'Painel')),
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Menu', onclick: openMenu }, '⋯')),
+      h('main', { class: 'list' },
+        h('label', { class: 'add' }, picker, '＋ Adicionar fotos'),
+        listEl));
+    renderList();
+  }
+
+  function renderList(flashId = null) {
+    if (!listEl || !state.portfolio) return;
+    const projects = state.portfolio.projects;
+    const uploads = [...state.uploads.values()].filter(u => !projects.some(p => p.id === u.id));
+    const visible = projects.filter(p => p.visible !== false).length;
+    const rows = [];
+
+    for (const u of uploads) {
+      rows.push(h('article', { class: 'card' },
+        h('div', { class: 'thumb' }, h('img', { src: u.preview, alt: '' }),
+          h('span', { class: 'ring', 'data-ring': u.id }, u.status === 'error' ? '!' : u.status === 'preparing' ? '…' : `${Math.round(u.progress * 100)}%`)),
+        h('div', { class: 'body' },
+          h('div', { class: 'open' }, h('span', { class: 't' }, 'Nova fotografia'),
+            h('span', { class: 'c' }, u.status === 'error'
+              ? h('span', { class: 'tag warn' }, u.error)
+              : u.status === 'preparing' ? 'A preparar…' : 'A enviar…')),
+          u.status === 'error' ? h('div', { class: 'actions' },
+            h('button', { type: 'button', 'aria-label': 'Descartar', class: 'del', onclick: () => { state.uploads.delete(u.id); URL.revokeObjectURL(u.preview); renderList(); } }, '🗑')) : null)));
+    }
+
+    projects.forEach((p, i) => {
+      const hidden = p.visible === false;
+      const label = p.title || 'Sem título';
+      rows.push(h('article', { class: `card${hidden ? ' hidden-card' : ''}${p.id === flashId ? ' flash' : ''}`, 'data-id': p.id },
+        h('button', { class: 'thumb', type: 'button', 'aria-label': `Editar ${label}`, onclick: () => openEditor(p.id) },
+          h('img', { src: imgSrc(p.image), alt: '', loading: i > 6 ? 'lazy' : 'eager', decoding: 'async' })),
+        h('div', { class: 'body' },
+          h('button', { class: 'open', type: 'button', onclick: () => openEditor(p.id) },
+            h('span', { class: 't' }, label),
+            h('span', { class: 'c' }, categoryLabel(p.category), hidden ? h('span', { class: 'tag' }, 'Escondida') : null)),
+          h('div', { class: 'actions' },
+            h('button', { type: 'button', 'aria-label': `Subir ${label}`, disabled: i === 0, onclick: () => opMove(p.id, -1) }, '↑'),
+            h('button', { type: 'button', 'aria-label': `Descer ${label}`, disabled: i === projects.length - 1, onclick: () => opMove(p.id, 1) }, '↓'),
+            h('button', { type: 'button', 'aria-label': hidden ? `Mostrar ${label}` : `Esconder ${label}`, 'aria-pressed': String(!hidden), onclick: () => opToggle(p.id) }, hidden ? '◌' : '👁'),
+            h('button', { type: 'button', class: 'del', 'aria-label': `Apagar ${label}`, onclick: () => opDelete(p.id) }, '🗑')))));
+    });
+
+    const count = h('p', { class: 'count' }, projects.length
+      ? `${visible} no site${projects.length - visible ? ` · ${projects.length - visible} escondida${projects.length - visible > 1 ? 's' : ''}` : ''}`
+      : '');
+    listEl.replaceChildren(count, ...(rows.length ? rows : [h('p', { class: 'empty' }, 'Ainda não há fotografias. Toca em “Adicionar fotos” para começar.')]));
+    if (flashId) listEl.querySelector(`[data-id="${CSS.escape(flashId)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  // ---------- sheets ----------
+  function sheet(...content) {
+    const dlg = h('dialog', { class: 'sheet' }, h('div', { class: 'sheet-inner' }, h('div', { class: 'grabber' }), ...content));
+    dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+    dlg.addEventListener('close', () => dlg.remove());
+    document.body.append(dlg);
+    dlg.showModal();
+    return dlg;
+  }
+
+  function openEditor(id) {
+    const card = state.portfolio.projects.find(p => p.id === id);
+    if (!card) return;
+    const original = { title: card.title || '', note: card.note || '', category: card.category || '', alt: card.alt || '' };
+    const values = { ...original };
+    let timer;
+    const flush = () => {
+      clearTimeout(timer);
+      const changed = Object.fromEntries(Object.entries(values).filter(([k, v]) => v !== original[k]));
+      if (!Object.keys(changed).length) return;
+      Object.assign(original, changed);
+      opUpdate(id, changed);
+    };
+    const bind = (el, key) => {
+      el.addEventListener('input', () => { values[key] = el.value; clearTimeout(timer); timer = setTimeout(flush, 800); });
+      el.addEventListener('change', () => { values[key] = el.value; flush(); });
+      return el;
+    };
+    const cats = h('select', {}, ...(state.portfolio.categories || []).map(c => h('option', { value: c.id, selected: c.id === values.category }, c.label)));
+    const dlg = sheet(
+      h('img', { class: 'sheet-photo', src: imgSrc(card.image), alt: '' }),
+      h('label', { class: 'f' }, 'Título', bind(h('input', { type: 'text', value: values.title, maxlength: 120, enterkeyhint: 'done' }), 'title')),
+      h('label', { class: 'f' }, 'Legenda', bind(h('input', { type: 'text', value: values.note, maxlength: 300, placeholder: 'Ex.: Casamento · Costa da Caparica', enterkeyhint: 'done' }), 'note')),
+      h('label', { class: 'f' }, 'Categoria', bind(cats, 'category')),
+      h('label', { class: 'f' }, 'Descrição para leitores de ecrã', bind(h('textarea', { maxlength: 300, placeholder: 'O que se vê na fotografia?' }, values.alt), 'alt')),
+      h('button', { class: 'btn btn-ink', type: 'button', onclick: () => dlg.close() }, 'Fechar'));
+    dlg.querySelectorAll('input[type=text]').forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); i.blur(); flush(); } }));
+    dlg.addEventListener('close', flush);
+  }
+
+  function openMenu() {
+    const dlg = sheet(
+      h('h2', {}, state.name),
+      h('ul', { class: 'menu-list' },
+        h('li', {}, h('a', { href: '/', target: '_blank', rel: 'noopener' }, '↗', 'Ver o site')),
+        h('li', {}, h('button', { type: 'button', onclick: () => { dlg.close(); openInvite(); } }, '✉', `Gerar novo link para ${state.other?.name}`)),
+        h('li', {}, h('button', { type: 'button', onclick: () => { dlg.close(); openPassword(); } }, '🔑', 'Mudar a minha palavra-passe')),
+        h('li', {}, h('a', { href: `${API}?a=backup` }, '⤓', 'Descarregar cópia de segurança')),
+        h('li', {}, h('button', { type: 'button', class: 'muted', onclick: logout }, '⎋', 'Terminar sessão'))));
+  }
+
+  async function openInvite() {
+    let data;
+    try { data = await api('invite'); } catch (ex) { status(ex.data?.error || 'Não foi possível criar o link.', 'err', { ms: 4000 }); return; }
+    const text = `Olá ${data.name}! Este é o teu link para o painel do site (válido 3 dias): ${data.url}`;
+    const actions = [];
+    if (navigator.share) actions.push(h('button', { class: 'btn btn-lime', type: 'button', onclick: () => navigator.share({ title: 'Painel do site', text }).catch(() => {}) }, 'Enviar…'));
+    actions.push(h('button', { class: 'btn btn-ghost', type: 'button', onclick: async e => {
+      try { await navigator.clipboard.writeText(data.url); e.target.textContent = 'Copiado ✓'; } catch { e.target.textContent = 'Seleciona e copia'; }
+    } }, 'Copiar link'));
+    sheet(h('h2', {}, `Link para ${data.name}`),
+      h('p', {}, `Com este link, ${data.name} escolhe uma palavra-passe nova. Funciona uma vez, durante 3 dias.`),
+      h('code', { class: 'link-box' }, data.url),
+      h('div', { class: 'row' }, ...actions));
+  }
+
+  function openPassword() {
+    const err = h('p', { class: 'form-error', role: 'alert' });
+    const oldF = pwField('old-pw', 'current-password', 'Palavra-passe atual');
+    const newF = pwField('new-pw', 'new-password', 'Palavra-passe nova (10+ caracteres)');
+    const submit = h('button', { class: 'btn btn-ink', type: 'submit' }, 'Guardar');
+    let dlg;
+    const form = h('form', { novalidate: true, onsubmit: async e => {
+      e.preventDefault();
+      submit.disabled = true;
+      try {
+        await api('change_password', { old: oldF.querySelector('input').value, new: newF.querySelector('input').value });
+        dlg.close();
+        status('Palavra-passe mudada ✓', 'ok', { ms: 2500 });
+      } catch (ex) { err.textContent = ex.status === 0 ? 'Sem ligação à internet.' : ex.data.error; submit.disabled = false; }
+    } }, oldF, newF, err, submit);
+    dlg = sheet(h('h2', {}, 'Mudar palavra-passe'), form);
+    form.querySelectorAll('.field').forEach(f => { f.style.color = 'var(--muted)'; });
+  }
+
+  async function logout() {
+    try { await api('logout'); } catch { /* signed out locally anyway */ }
+    location.href = '/admin/';
+  }
+
+  // ---------- start ----------
+  const invite = new URLSearchParams(location.search).get('convite');
+  if (boot.error) app.replaceChildren(h('section', { class: 'auth' }, brand(), h('h1', {}, 'Ups.'), h('p', { class: 'lead' }, boot.error)));
+  else if (invite) renderInvite(invite);
+  else if (state.user) renderMain();
+  else renderLogin();
+})();
