@@ -112,3 +112,6 @@ html.js-scrolling{scroll-behavior:auto}
 .doc-facts dt{color:#76827b}
 .doc-facts dd{margin:0}
 @media(max-width:760px){.doc .doc-top nav{gap:14px;font-size:11px}.doc-facts{grid-template-columns:1fr;gap:4px}.doc-facts dd{margin-bottom:12px}}
+.doc-head{padding-top:clamp(40px,7vw,72px);padding-bottom:clamp(28px,4vw,44px)}
+.doc-head h1{margin:0;font-size:clamp(30px,4.2vw,48px);line-height:1.15}
+.doc-body h3{font:500 20px var(--serif);margin:28px 0 6px}

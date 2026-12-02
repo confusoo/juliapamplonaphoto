@@ -7,6 +7,10 @@ const SITE_URL = 'https://juliapamplonaphoto.com';
 const SITE_NAME = 'Júlia Pamplona — Fotografia';
 const SITE_INSTAGRAM = 'https://www.instagram.com/juliapamplona.photo/';
 const SITE_BEHANCE = 'https://www.behance.net/jliamoraes2';
+const SITE_LINKEDIN = 'https://www.linkedin.com/in/j%C3%BAlia-pamplona-831181206';
+const SITE_DM = 'https://ig.me/m/juliapamplona.photo';   // opens an Instagram direct message
+const SITE_TITLE = 'Júlia Pamplona — Fotógrafa de casais, casamentos e retratos na Margem Sul e Lisboa';
+const SITE_DESCRIPTION = 'Fotografia de casais, casamentos, retratos, alimentos e identidade visual na Margem Sul e em Lisboa. Fotografias naturais, com sentimento. Peça o seu orçamento.';
 
 function site_abs(string $path): string {
     if ($path === '' || preg_match('#^https?://#', $path)) return $path;
@@ -155,11 +159,13 @@ function site_info(?DOMDocument $doc = null): array {
         'areaServed' => ['Margem Sul', 'Lisboa', 'Portugal'],
         'language' => 'pt-PT',
         'contact' => [
-            'preferred' => 'Instagram (mensagem direta)',
+            'preferred' => 'Mensagem direta no Instagram (pedidos de orçamento e marcações)',
             'instagram' => $insta ? $insta->getAttribute('href') : SITE_INSTAGRAM,
+            'directMessage' => SITE_DM,
+            'behance' => SITE_BEHANCE,
             'page' => SITE_URL . '/contacto',
         ],
-        'profiles' => [$insta ? $insta->getAttribute('href') : SITE_INSTAGRAM, SITE_BEHANCE],
+        'profiles' => [$insta ? $insta->getAttribute('href') : SITE_INSTAGRAM, SITE_BEHANCE, SITE_LINKEDIN],
         'pages' => [
             'home' => SITE_URL . '/', 'about' => SITE_URL . '/sobre', 'contact' => SITE_URL . '/contacto',
             'terms' => SITE_URL . '/termos', 'markdown' => SITE_URL . '/index.md', 'llms' => SITE_URL . '/llms.txt',
@@ -254,8 +260,12 @@ function site_markdown(?string $sectionId = null): string {
     array_push($lines, ...$mdLines);
     $lines[] = '---';
     $lines[] = '';
-    $lines[] = '## Perfis';
+    $lines[] = '## Perguntas frequentes';
     $lines[] = '';
+    foreach (site_faq($doc) as [$q, $ans]) { $lines[] = "### $q"; $lines[] = ''; $lines[] = $ans; $lines[] = ''; }
+    $lines[] = '## Contacto e perfis';
+    $lines[] = '';
+    $lines[] = '- Pedir orçamento (mensagem direta no Instagram): ' . SITE_DM;
     foreach (site_info($doc)['profiles'] as $url) $lines[] = "- $url";
     return site_md_tidy($lines);
 }
@@ -264,4 +274,123 @@ function site_md_tidy(array $lines): string {
     $text = implode("\n", $lines);
     $text = preg_replace("/\n{3,}/", "\n\n", $text);
     return trim($text) . "\n";
+}
+
+
+// ---------- SEO: FAQ, JSON-LD, server-rendered home page ----------
+/** Questions people (and AI answers) ask, answered only with what the site and profiles say. */
+function site_faq(?DOMDocument $doc = null): array {
+    $doc ??= site_dom();
+    $xp = new DOMXPath($doc);
+    $t = fn(string $css) => site_text($xp->query(site_css_to_xpath($css))->item(0));
+    $steps = [];
+    foreach ([1, 2, 3] as $n) {
+        $h = $t(".step:nth-child($n) h3");
+        $p = $t(".step:nth-child($n) p");
+        if ($h) $steps[] = rtrim($h, '.') . ($p ? ': ' . lcfirst(rtrim($p, '.')) : '');
+    }
+    $services = array_column(site_portfolio()['categories'] ?? [], 'label');
+    return [
+        ['Que tipo de fotografia faz a Júlia Pamplona?',
+         'Fotografia de ' . mb_strtolower(implode(', ', array_slice($services, 0, -1)) . ' e ' . end($services)) . ' — incluindo sessões de casal, casamentos, maternidade e retratos, sempre com um olhar natural e espontâneo.'],
+        ['Onde fotografa?', 'Na Margem Sul e em Lisboa, Portugal.'],
+        ['Como peço um orçamento ou marco uma sessão?',
+         'Envie uma mensagem direta no Instagram para @juliapamplona.photo (' . SITE_DM . '). Conte a ideia, a data e o local, e a Júlia responde com o orçamento.'],
+        ['Como decorre uma sessão fotográfica?', $steps ? implode('. ', $steps) . '.' : 'Começa numa conversa sobre a ideia, depois escolhe-se o lugar e a luz, e no dia a Júlia guia quando é preciso.'],
+        ['Onde posso ver mais trabalho da Júlia?', 'No Instagram (@juliapamplona.photo) e no Behance (behance.net/jliamoraes2).'],
+    ];
+}
+
+function site_jsonld(?array $portfolio = null): array {
+    $portfolio ??= site_portfolio();
+    $B = SITE_URL;
+    $profiles = [SITE_INSTAGRAM, SITE_BEHANCE, SITE_LINKEDIN];
+    $hero = site_abs((string)($portfolio['heroImage'] ?? 'assets/casal-praia.jpg'));
+    $images = [];
+    foreach (array_slice(site_photos($portfolio), 0, 40) as $p) {
+        $images[] = [
+            '@type' => 'ImageObject', 'contentUrl' => $p['image'], 'url' => $p['image'],
+            'name' => $p['title'], 'caption' => trim($p['title'] . ($p['caption'] ? ' — ' . $p['caption'] : '')),
+            'description' => $p['description'] ?: $p['title'],
+            'creator' => ['@id' => "$B/#julia"], 'creditText' => 'Júlia Pamplona', 'copyrightNotice' => '© Júlia Pamplona',
+            'copyrightHolder' => ['@id' => "$B/#julia"], 'license' => "$B/termos", 'acquireLicensePage' => "$B/contacto",
+        ];
+    }
+    $services = array_map(fn($label) => ['@type' => 'Offer', 'itemOffered' => ['@type' => 'Service', 'name' => "Fotografia — $label", 'areaServed' => ['Margem Sul', 'Lisboa']]],
+        array_column($portfolio['categories'] ?? [], 'label'));
+    return ['@context' => 'https://schema.org', '@graph' => [
+        ['@type' => 'ProfessionalService', '@id' => "$B/#business", 'name' => 'Júlia Pamplona Fotografia', 'alternateName' => ['Júlia Pamplona - Fotografia', 'juliapamplona.photo'],
+         'description' => SITE_DESCRIPTION, 'slogan' => 'Fotografia com sentimento', 'url' => "$B/", 'logo' => "$B/assets/favicon.svg", 'image' => $hero,
+         'founder' => ['@id' => "$B/#julia"], 'employee' => ['@id' => "$B/#julia"],
+         'address' => ['@type' => 'PostalAddress', 'addressLocality' => 'Lisboa', 'addressCountry' => 'PT'],
+         'areaServed' => [['@type' => 'Place', 'name' => 'Margem Sul'], ['@type' => 'City', 'name' => 'Lisboa'], ['@type' => 'Country', 'name' => 'Portugal']],
+         'knowsLanguage' => 'pt', 'priceRange' => 'Sob orçamento',
+         'contactPoint' => ['@type' => 'ContactPoint', 'contactType' => 'Orçamentos e marcações', 'url' => SITE_DM, 'availableLanguage' => ['Portuguese']],
+         'sameAs' => $profiles,
+         'hasOfferCatalog' => ['@type' => 'OfferCatalog', 'name' => 'Sessões fotográficas', 'itemListElement' => $services]],
+        ['@type' => 'Person', '@id' => "$B/#julia", 'name' => 'Júlia Pamplona', 'jobTitle' => 'Fotógrafa', 'worksFor' => ['@id' => "$B/#business"],
+         'url' => "$B/sobre", 'sameAs' => $profiles,
+         'knowsAbout' => ['Fotografia de casamento', 'Fotografia de casal', 'Retrato', 'Fotografia de alimentos', 'Identidade visual']],
+        ['@type' => 'WebSite', '@id' => "$B/#website", 'url' => "$B/", 'name' => 'Júlia Pamplona — Fotografia', 'inLanguage' => 'pt-PT', 'publisher' => ['@id' => "$B/#business"]],
+        ['@type' => 'WebPage', '@id' => "$B/#webpage", 'url' => "$B/", 'name' => SITE_TITLE, 'description' => SITE_DESCRIPTION, 'inLanguage' => 'pt-PT',
+         'isPartOf' => ['@id' => "$B/#website"], 'about' => ['@id' => "$B/#business"], 'primaryImageOfPage' => ['@type' => 'ImageObject', 'url' => $hero],
+         'hasPart' => ['@id' => "$B/#trabalho"]],
+        ['@type' => 'ImageGallery', '@id' => "$B/#trabalho", 'name' => 'Portefólio de Júlia Pamplona', 'url' => "$B/#trabalho", 'isPartOf' => ['@id' => "$B/#webpage"],
+         'author' => ['@id' => "$B/#julia"], 'copyrightHolder' => ['@id' => "$B/#julia"], 'associatedMedia' => $images],
+    ]];
+}
+
+function site_json(array $data): string {
+    return json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG);
+}
+
+/** The home page for crawlers: Painel texts applied, gallery and JSON-LD filled in. */
+function site_home_html(): string {
+    $portfolio = site_portfolio();
+    $doc = site_dom($portfolio);
+    $xp = new DOMXPath($doc);
+    $set = function (string $query, string $attr, string $value) use ($xp) { foreach ($xp->query($query) as $n) $n->setAttribute($attr, $value); };
+    $title = $xp->query('//title')->item(0);
+    if ($title) $title->nodeValue = SITE_TITLE;
+    $set("//meta[@name='description']", 'content', SITE_DESCRIPTION);
+    $set("//meta[@property='og:title']", 'content', SITE_TITLE);
+    $set("//meta[@property='og:description']", 'content', SITE_DESCRIPTION);
+    $set("//meta[@name='twitter:title']", 'content', SITE_TITLE);
+    $set("//meta[@name='twitter:description']", 'content', SITE_DESCRIPTION);
+    if (!empty($portfolio['heroImage'])) {
+        $hero = site_abs($portfolio['heroImage']);
+        $set("//meta[@property='og:image']", 'content', $hero);
+        $set("//meta[@name='twitter:image']", 'content', $hero);
+        $set("//link[@rel='preload'][@as='image']", 'href', '/' . ltrim($portfolio['heroImage'], '/'));
+    }
+    foreach ($xp->query("//script[@type='application/ld+json']") as $ld) $ld->nodeValue = '';
+    $ld = $xp->query("//script[@type='application/ld+json']")->item(0);
+    if ($ld) $ld->appendChild($doc->createTextNode(site_json(site_jsonld($portfolio))));
+
+    // Gallery cards in the HTML itself (script.js rebuilds them with the same markup).
+    $gallery = $xp->query("//*[@id='gallery']")->item(0);
+    if ($gallery) {
+        $labels = array_column($portfolio['categories'] ?? [], 'label', 'id');
+        foreach ($portfolio['projects'] ?? [] as $i => $p) {
+            if (($p['visible'] ?? true) === false) continue;
+            $card = $doc->createElement('button');
+            $card->setAttribute('type', 'button');
+            $card->setAttribute('class', 'photo-card reveal' . (($p['layout'] ?? '') === 'tall' ? ' card-tall' : '') . (($p['layout'] ?? '') === 'wide' ? ' card-wide' : ''));
+            $card->setAttribute('aria-label', ($p['title'] ?? '') . ', ' . ($labels[$p['category'] ?? ''] ?? ''));
+            $img = $doc->createElement('img');
+            $img->setAttribute('src', (string)($p['image'] ?? ''));
+            $img->setAttribute('alt', (string)($p['alt'] ?? ''));
+            $img->setAttribute('loading', $i < 2 ? 'eager' : 'lazy');
+            $img->setAttribute('decoding', 'async');
+            $overlay = $doc->createElement('span');
+            $overlay->setAttribute('class', 'photo-overlay');
+            $overlay->appendChild($doc->createElement('span'))->appendChild($doc->createTextNode((string)($p['title'] ?? '')));
+            $overlay->appendChild($doc->createElement('small'))->appendChild($doc->createTextNode((string)($p['note'] ?? '')));
+            $card->appendChild($img);
+            $card->appendChild($overlay);
+            $gallery->appendChild($card);
+        }
+    }
+    foreach (iterator_to_array($doc->childNodes) as $n) if ($n instanceof DOMProcessingInstruction) $doc->removeChild($n);
+    return "<!doctype html>\n" . $doc->saveHTML($doc->documentElement) . "\n";
 }

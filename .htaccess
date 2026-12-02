@@ -6,14 +6,15 @@ RedirectMatch 404 ^/admin/\.invites-import\.json$
 # Dotfiles (except .well-known for certificates).
 RedirectMatch 404 /\.(?!well-known)
 
-DirectoryIndex index.html
+DirectoryIndex index.php index.html
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
   # Agents asking for Markdown get the Markdown version of the home page.
   RewriteCond %{HTTP:Accept} text/markdown [NC]
-  RewriteRule ^(index\.html)?$ markdown.php [L]
+  RewriteRule ^(index\.(html|php))?$ markdown.php [L]
   RewriteRule ^index\.md$ markdown.php [L]
+  RewriteRule ^sitemap\.xml$ sitemap.php [L]
   # Clean URLs for the extra pages and the MCP endpoint.
   RewriteRule ^sobre/?$ pagina.php?p=sobre [L,QSA]
   RewriteRule ^contacto/?$ pagina.php?p=contacto [L,QSA]

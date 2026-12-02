@@ -5,15 +5,17 @@ require_once __DIR__ . '/admin/lib/site.php';
 
 const SITE_PAGES = [
     'sobre' => [
-        'title' => 'Sobre a Júlia — Júlia Pamplona Fotografia',
-        'description' => 'Quem é a Júlia Pamplona, fotógrafa de casais, retratos, alimentos e identidade visual na Margem Sul e em Lisboa, e como trabalha.',
+        'title' => 'Sobre a Júlia Pamplona — Fotógrafa na Margem Sul e em Lisboa',
+        'description' => 'Conheça a Júlia Pamplona, fotógrafa de casais, casamentos, retratos, alimentos e identidade visual na Margem Sul e em Lisboa: como trabalha e perguntas frequentes.',
+        'h1' => 'Júlia Pamplona, fotógrafa na Margem Sul e em Lisboa',
         'sections' => ['sobre', 'processo'],
         'type' => 'AboutPage',
         'crumb' => 'Sobre',
     ],
     'contacto' => [
-        'title' => 'Contacto — Júlia Pamplona Fotografia',
-        'description' => 'Como falar com a Júlia Pamplona para marcar uma sessão fotográfica na Margem Sul ou em Lisboa.',
+        'title' => 'Contacto e orçamentos — Júlia Pamplona Fotografia',
+        'description' => 'Peça o seu orçamento à Júlia Pamplona, fotógrafa na Margem Sul e em Lisboa: mensagem direta no Instagram, Behance e LinkedIn.',
+        'h1' => 'Contacto e orçamentos',
         'sections' => ['contacto'],
         'type' => 'ContactPage',
         'crumb' => 'Contacto',
@@ -56,12 +58,21 @@ $url = SITE_URL . '/' . $slug;
 try {
     $doc = site_dom();
     $body = implode("\n", array_map(fn($id) => page_section_html($doc, $id), $page['sections']));
+    if ($slug && $body !== '') $body = '<header class="doc-body doc-head section-pad"><h1>' . htmlspecialchars($page['h1'], ENT_QUOTES, 'UTF-8') . '</h1></header>' . $body;
+    if ($slug === 'sobre' && $body !== '') {
+        $faq = site_faq($doc);
+        $body .= '<section class="doc-body section-pad" id="perguntas"><h2>Perguntas frequentes</h2>';
+        foreach ($faq as [$q, $a]) $body .= '<h3>' . htmlspecialchars($q, ENT_QUOTES, 'UTF-8') . '</h3><p>' . htmlspecialchars($a, ENT_QUOTES, 'UTF-8') . '</p>';
+        $body .= '</section>';
+    }
     if ($slug === 'contacto' && $body !== '') {
         $info = site_info($doc);
         $e = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
         $body .= '<section class="doc-body section-pad"><h2>Contactos</h2><dl class="doc-facts">'
-            . '<dt>Instagram (mensagens diretas)</dt><dd><a href="' . $e($info['contact']['instagram']) . '" rel="me">@juliapamplona.photo</a></dd>'
-            . '<dt>Portefólio no Behance</dt><dd><a href="' . $e(SITE_BEHANCE) . '" rel="me">behance.net/jliamoraes2</a></dd>'
+            . '<dt>Pedir orçamento</dt><dd><a href="' . $e(SITE_DM) . '">Enviar mensagem no Instagram</a></dd>'
+            . '<dt>Instagram</dt><dd><a href="' . $e($info['contact']['instagram']) . '" rel="me">@juliapamplona.photo</a></dd>'
+            . '<dt>Behance</dt><dd><a href="' . $e(SITE_BEHANCE) . '" rel="me">behance.net/jliamoraes2</a></dd>'
+            . '<dt>LinkedIn</dt><dd><a href="' . $e(SITE_LINKEDIN) . '" rel="me">Júlia Pamplona</a></dd>'
             . '<dt>Onde fotografa</dt><dd>Margem Sul e Lisboa, Portugal</dd>'
             . '<dt>Línguas</dt><dd>Português</dd>'
             . '</dl></section>';
@@ -77,6 +88,10 @@ $ld = [
     '@graph' => [
         ['@type' => $page['type'], '@id' => "$url#webpage", 'url' => $url, 'name' => $page['title'], 'description' => $page['description'],
          'inLanguage' => 'pt-PT', 'isPartOf' => ['@id' => SITE_URL . '/#website'], 'about' => ['@id' => SITE_URL . '/#business']],
+        ...($slug === 'sobre' ? [['@type' => 'FAQPage', '@id' => "$url#perguntas", 'mainEntity' => array_map(fn($qa) => ['@type' => 'Question', 'name' => $qa[0], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $qa[1]]], site_faq())]] : []),
+        ...($slug === 'contacto' ? [['@type' => 'ProfessionalService', '@id' => SITE_URL . '/#business', 'name' => 'Júlia Pamplona Fotografia', 'url' => SITE_URL . '/',
+            'contactPoint' => ['@type' => 'ContactPoint', 'contactType' => 'Orçamentos e marcações', 'url' => SITE_DM, 'availableLanguage' => ['Portuguese']],
+            'sameAs' => [SITE_INSTAGRAM, SITE_BEHANCE, SITE_LINKEDIN]]] : []),
         ['@type' => 'BreadcrumbList', 'itemListElement' => [
             ['@type' => 'ListItem', 'position' => 1, 'name' => 'Início', 'item' => SITE_URL . '/'],
             ['@type' => 'ListItem', 'position' => 2, 'name' => $page['crumb'], 'item' => $url],
@@ -120,6 +135,6 @@ $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
     <section class="doc-body section-pad"><h1>Página não encontrada.</h1><p><a class="text-link" href="/">Voltar ao início</a></p></section>
 <?php endif; ?>
   </main>
-  <footer class="footer"><a class="wordmark" href="/">j<span>/</span>p<span class="wordmark-dot">.</span></a><span>Fotografia para sentir, hoje e daqui a muito tempo.</span><div><a href="<?= $h(SITE_INSTAGRAM) ?>" target="_blank" rel="noreferrer">Instagram ↗</a><a href="<?= $h(SITE_BEHANCE) ?>" target="_blank" rel="noreferrer">Behance ↗</a></div><nav class="footer-links" aria-label="Informação"><a href="/sobre">Sobre</a><a href="/contacto">Contacto</a><a href="/termos">Termos e privacidade</a></nav><small>© 2026 Júlia Pamplona</small></footer>
+  <footer class="footer"><a class="wordmark" href="/">j<span>/</span>p<span class="wordmark-dot">.</span></a><span>Fotografia para sentir, hoje e daqui a muito tempo.</span><div><a href="<?= $h(SITE_INSTAGRAM) ?>" target="_blank" rel="noreferrer me">Instagram ↗</a><a href="<?= $h(SITE_BEHANCE) ?>" target="_blank" rel="noreferrer me">Behance ↗</a><a href="<?= $h(SITE_LINKEDIN) ?>" target="_blank" rel="noreferrer me">LinkedIn ↗</a></div><nav class="footer-links" aria-label="Informação"><a href="/sobre">Sobre</a><a href="/contacto">Contacto</a><a href="/termos">Termos e privacidade</a></nav><small>© 2026 Júlia Pamplona</small></footer>
 </body>
 </html>
