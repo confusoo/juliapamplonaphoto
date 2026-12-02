@@ -1,0 +1,169 @@
+<?php
+// Content store for the Painel.
+// Lives outside the web root so GitHub deploys never touch it. Every write is a
+// small operation applied under an exclusive lock and saved atomically.
+
+const STORE_ID_PATTERN = '/^[a-z0-9][a-z0-9-]{0,79}$/';
+const STORE_EDITABLE = ['title', 'note', 'category', 'alt', 'layout'];
+const STORE_LAYOUTS = ['', 'tall', 'wide'];
+const STORE_TRASH_DAYS = 30;
+
+$GLOBALS['store_dir_cache'] = null;
+
+function store_reset_cache(): void { $GLOBALS['store_dir_cache'] = null; }
+
+function store_repo_root(): string { return dirname(__DIR__, 2); }
+
+/** Absolute path of the data folder; creates it (and photos/, trash/) if missing. */
+function store_dir(): string {
+    if ($GLOBALS['store_dir_cache']) return $GLOBALS['store_dir_cache'];
+    $candidates = [];
+    if (getenv('PAINEL_DATA')) {
+        $candidates[] = getenv('PAINEL_DATA');
+    } else {
+        $candidates[] = dirname(store_repo_root()) . '/painel-data';  // outside public_html
+        $candidates[] = store_repo_root() . '/painel-data';           // fallback inside, denied by .htaccess
+    }
+    foreach ($candidates as $dir) {
+        if (!is_dir($dir) && !@mkdir($dir, 0750, true)) continue;
+        if (!is_writable($dir)) continue;
+        foreach (['photos', 'trash'] as $sub) if (!is_dir("$dir/$sub")) @mkdir("$dir/$sub", 0750);
+        if (str_starts_with($dir, store_repo_root() . '/') && !is_file("$dir/.htaccess")) {
+            file_put_contents("$dir/.htaccess", "Require all denied\n");
+        }
+        return $GLOBALS['store_dir_cache'] = $dir;
+    }
+    throw new RuntimeException('Painel: no writable data folder');
+}
+
+function store_write_json(string $path, $data): void {
+    $tmp = $path . '.tmp-' . bin2hex(random_bytes(4));
+    $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($json === false || file_put_contents($tmp, $json) === false || !rename($tmp, $path)) {
+        @unlink($tmp);
+        throw new RuntimeException("Painel: could not write $path");
+    }
+}
+
+/** Current portfolio; seeds from the repo's portfolio.json on first run. */
+function store_read(): array {
+    $path = store_dir() . '/portfolio.json';
+    if (!is_file($path)) {
+        $seed = json_decode((string)@file_get_contents(store_repo_root() . '/portfolio.json'), true);
+        if (!is_array($seed)) $seed = ['projects' => [], 'categories' => []];
+        store_write_json($path, $seed);
+    }
+    $data = json_decode((string)file_get_contents($path), true);
+    if (!is_array($data)) throw new RuntimeException('Painel: portfolio.json is corrupt');
+    $data['projects'] = array_values($data['projects'] ?? []);
+    $data['categories'] = $data['categories'] ?? [];
+    return $data;
+}
+
+function store_index(array $portfolio, $id): int {
+    foreach ($portfolio['projects'] as $i => $p) if (($p['id'] ?? null) === $id) return $i;
+    return -1;
+}
+
+function store_category_ok(array $portfolio, $id): bool {
+    return in_array($id, array_column($portfolio['categories'], 'id'), true);
+}
+
+function store_clean_text($value, int $max = 300): string {
+    return mb_substr(trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string)$value)), 0, $max);
+}
+
+function store_purge_trash(): void {
+    foreach (glob(store_dir() . '/trash/*.json') ?: [] as $file) {
+        if (filemtime($file) < time() - STORE_TRASH_DAYS * 86400) @unlink($file);
+    }
+}
+
+/**
+ * Apply one operation. Returns ['status' => int, 'portfolio' => array, 'error' => ?string].
+ * Ops: add, update, move, toggle, delete, undo.
+ */
+function store_apply(string $op, array $args): array {
+    $lock = fopen(store_dir() . '/.lock', 'c');
+    if (!$lock || !flock($lock, LOCK_EX)) return ['status' => 503, 'portfolio' => store_read(), 'error' => 'busy'];
+    try {
+        $p = store_read();
+        [$status, $error] = store_mutate($p, $op, $args);
+        if ($status === 200) {
+            store_write_json(store_dir() . '/portfolio.json', $p);
+            store_purge_trash();
+        }
+        return ['status' => $status, 'portfolio' => $p, 'error' => $error];
+    } finally {
+        flock($lock, LOCK_UN);
+        fclose($lock);
+    }
+}
+
+/** Mutates $p in place. Returns [status, error]. */
+function store_mutate(array &$p, string $op, array $args): array {
+    $id = $args['id'] ?? null;
+    if (!is_string($id) || !preg_match(STORE_ID_PATTERN, $id)) return [422, 'invalid id'];
+    $i = store_index($p, $id);
+
+    switch ($op) {
+        case 'add':
+            if ($i >= 0) return [200, null]; // idempotent retry
+            $image = (string)($args['image'] ?? '');
+            if ($image === '') return [422, 'missing image'];
+            $category = store_category_ok($p, $args['category'] ?? null) ? $args['category'] : ($p['categories'][0]['id'] ?? '');
+            $layout = in_array($args['layout'] ?? '', STORE_LAYOUTS, true) ? ($args['layout'] ?? '') : '';
+            array_unshift($p['projects'], [
+                'id' => $id,
+                'title' => store_clean_text($args['title'] ?? 'Nova fotografia', 120) ?: 'Nova fotografia',
+                'note' => store_clean_text($args['note'] ?? ''),
+                'category' => $category,
+                'alt' => store_clean_text($args['alt'] ?? ''),
+                'image' => $image,
+                'layout' => $layout,
+                'visible' => true,
+            ]);
+            return [200, null];
+
+        case 'update':
+            if ($i < 0) return [404, 'not found'];
+            $fields = is_array($args['fields'] ?? null) ? $args['fields'] : [];
+            foreach ($fields as $key => $value) {
+                if (!in_array($key, STORE_EDITABLE, true)) continue;
+                if ($key === 'category' && !store_category_ok($p, $value)) return [422, 'unknown category'];
+                if ($key === 'layout' && !in_array($value, STORE_LAYOUTS, true)) return [422, 'invalid layout'];
+                $p['projects'][$i][$key] = $key === 'title' ? store_clean_text($value, 120) : store_clean_text($value);
+            }
+            return [200, null];
+
+        case 'move':
+            if ($i < 0) return [404, 'not found'];
+            $to = max(0, min(count($p['projects']) - 1, (int)($args['to'] ?? $i)));
+            $card = array_splice($p['projects'], $i, 1)[0];
+            array_splice($p['projects'], $to, 0, [$card]);
+            return [200, null];
+
+        case 'toggle':
+            if ($i < 0) return [404, 'not found'];
+            $p['projects'][$i]['visible'] = ($p['projects'][$i]['visible'] ?? true) === false;
+            return [200, null];
+
+        case 'delete':
+            if ($i < 0) return [404, 'not found'];
+            $card = array_splice($p['projects'], $i, 1)[0];
+            store_write_json(store_dir() . "/trash/$id.json", ['project' => $card, 'index' => $i, 'deletedAt' => time()]);
+            return [200, null];
+
+        case 'undo':
+            $file = store_dir() . "/trash/$id.json";
+            if ($i >= 0) return [200, null];
+            if (!is_file($file)) return [404, 'nothing to undo'];
+            $entry = json_decode((string)file_get_contents($file), true);
+            if (!is_array($entry['project'] ?? null)) return [404, 'nothing to undo'];
+            $at = max(0, min(count($p['projects']), (int)$entry['index']));
+            array_splice($p['projects'], $at, 0, [$entry['project']]);
+            unlink($file);
+            return [200, null];
+    }
+    return [422, 'unknown op'];
+}
