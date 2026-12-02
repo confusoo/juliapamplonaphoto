@@ -18,6 +18,9 @@ post() { # action json [extra curl args]
   curl -s -o /tmp/smoke.json -w "%{http_code}" -b "$JAR" -c "$JAR" -H 'Content-Type: application/json' "$@"
 }
 
+check "content.php is never cached by LiteSpeed" "no-cache" "$(curl -s -D - -o /dev/null "http://localhost:$PORT/content.php" | tr -d "\r" | awk -F": " 'tolower($1)=="x-litespeed-cache-control"{print $2}')"
+check "dashboard is never cached by LiteSpeed" "no-cache" "$(curl -s -D - -o /dev/null "http://localhost:$PORT/admin/" | tr -d "\r" | awk -F": " 'tolower($1)=="x-litespeed-cache-control"{print $2}')"
+
 TOKEN=$(php -r 'require "admin/lib/auth.php"; echo auth_create_invite("julia");')
 
 check "list without session is 401" 401 "$(post -X POST "$BASE?a=list" -d '{}')"

@@ -9,7 +9,8 @@ function content_json(): string {
 
 if (!defined('PAINEL_NO_RUN')) {
     header('Content-Type: application/json; charset=utf-8');
-    header('Cache-Control: no-cache');
+    header('Cache-Control: no-store, max-age=0');
+    header('X-LiteSpeed-Cache-Control: no-cache'); // Hostinger's LiteSpeed page cache ignores plain no-cache
     try {
         echo content_json();
     } catch (Throwable $e) {

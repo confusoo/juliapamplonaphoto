@@ -3,7 +3,8 @@
 require_once __DIR__ . '/lib/auth.php';
 require_once __DIR__ . '/lib/upload.php';
 
-header('Cache-Control: no-store');
+header('Cache-Control: no-store, private');
+header('X-LiteSpeed-Cache-Control: no-cache');
 header('X-Frame-Options: DENY');
 header('Referrer-Policy: same-origin');
 header("Content-Security-Policy: default-src 'self'; img-src 'self' blob: data:; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");

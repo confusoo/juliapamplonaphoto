@@ -3,7 +3,8 @@
 require_once __DIR__ . '/lib/auth.php';
 require_once __DIR__ . '/lib/upload.php';
 
-header('Cache-Control: no-store');
+header('Cache-Control: no-store, private');
+header('X-LiteSpeed-Cache-Control: no-cache');
 header('X-Content-Type-Options: nosniff');
 
 function reply(int $status, array $body): void {

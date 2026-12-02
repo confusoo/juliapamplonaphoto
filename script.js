@@ -155,7 +155,8 @@
       return response.json();
     };
     // Live content from the Painel; the repo's portfolio.json is only a fallback.
-    const data = await fetchJson('content.php').catch(() => fetchJson('portfolio.json'));
+    // The query string makes every visit skip any CDN/page cache, so dashboard edits show at once.
+    const data = await fetchJson(`content.php?t=${Date.now()}`).catch(() => fetchJson('portfolio.json'));
     if (!Array.isArray(data.projects) || !Array.isArray(data.categories)) throw new Error('portfolio.json está num formato inválido.');
 
     if (data.heroImage) {
