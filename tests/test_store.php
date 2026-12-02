@@ -96,3 +96,69 @@ function test_trash_older_than_30_days_purged() {
 function test_unknown_op_is_422() {
     eq(store_apply('explode', [])['status'], 422);
 }
+
+function new_photo(string $h): array {
+    return ['image' => "photo.php?f=$h-1600.jpg", 'imageLarge' => "photo.php?f=$h-3200.jpg"];
+}
+
+function test_add_keeps_image_large() {
+    $card = sample_card('foto-hq') + ['imageLarge' => 'photo.php?f=' . str_repeat('b', 32) . '-3200.jpg'];
+    $r = store_apply('add', $card);
+    eq($r['portfolio']['projects'][0]['imageLarge'], $card['imageLarge']);
+}
+
+function test_replace_keeps_fields() {
+    $before = store_read()['projects'][2];
+    $r = store_apply('replace', ['id' => $before['id']] + new_photo(str_repeat('c', 32)));
+    eq($r['status'], 200);
+    $after = $r['portfolio']['projects'][2];
+    eq($after['image'], new_photo(str_repeat('c', 32))['image']);
+    eq($after['imageLarge'], new_photo(str_repeat('c', 32))['imageLarge']);
+    foreach (['id', 'title', 'note', 'category', 'alt'] as $k) eq($after[$k], $before[$k], $k);
+    eq(store_apply('replace', ['id' => 'nao-existe'] + new_photo(str_repeat('c', 32)))['status'], 404);
+    eq(store_apply('replace', ['id' => $before['id'], 'image' => ''])['status'], 422);
+}
+
+function test_undo_replace() {
+    $before = store_read()['projects'][0];
+    store_apply('replace', ['id' => $before['id']] + new_photo(str_repeat('d', 32)));
+    $r = store_apply('undo_replace', ['id' => $before['id']]);
+    eq($r['status'], 200);
+    eq($r['portfolio']['projects'][0]['image'], $before['image']);
+    ok(!isset($r['portfolio']['projects'][0]['imageLarge']), 'legacy card has no large version again');
+    eq(store_apply('undo_replace', ['id' => $before['id']])['status'], 404);
+}
+
+function test_replace_updates_feature() {
+    $p = store_read();
+    $about = $p['aboutImage'];
+    $i = array_search($about, array_column($p['projects'], 'image'), true);
+    ok($i !== false, 'a card uses the about image');
+    $id = $p['projects'][$i]['id'];
+    $r = store_apply('replace', ['id' => $id] + new_photo(str_repeat('e', 32)));
+    eq($r['portfolio']['aboutImage'], new_photo(str_repeat('e', 32))['imageLarge'], 'Sobre follows the new photo');
+    $r = store_apply('undo_replace', ['id' => $id]);
+    eq($r['portfolio']['aboutImage'], $about, 'undo restores Sobre too');
+}
+
+function test_set_feature_and_undo() {
+    $p = store_read();
+    $oldHero = $p['heroImage'];
+    $card = $p['projects'][5];
+    $r = store_apply('set_feature', ['id' => $card['id'], 'which' => 'hero']);
+    eq($r['status'], 200);
+    eq($r['portfolio']['heroImage'], $card['imageLarge'] ?? $card['image']);
+    eq($r['portfolio']['heroAlt'], $card['alt']);
+    eq(store_apply('set_feature', ['id' => $card['id'], 'which' => 'footer'])['status'], 422);
+    $r = store_apply('undo_feature', ['which' => 'hero']);
+    eq($r['status'], 200);
+    eq($r['portfolio']['heroImage'], $oldHero);
+    eq(store_apply('undo_feature', ['which' => 'hero'])['status'], 404);
+}
+
+function test_feature_alt_uses_site_keys() {
+    $card = store_read()['projects'][5];
+    $r = store_apply('set_feature', ['id' => $card['id'], 'which' => 'about']);
+    eq($r['portfolio']['aboutAlt'], $card['alt']);
+    ok(!array_key_exists('aboutImageAlt', $r['portfolio']), 'no stray key');
+}
