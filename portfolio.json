@@ -1,0 +1,27 @@
+{
+  "heroImage": "assets/casal-praia.jpg",
+  "heroAlt": "Casal abraçado ao pôr do sol junto ao mar",
+  "aboutImage": "assets/bastidores.jpg",
+  "aboutAlt": "Júlia a fotografar com a sua câmara",
+  "categories": [
+    { "id": "casais", "label": "Casais" },
+    { "id": "retratos", "label": "Retratos" },
+    { "id": "alimentos", "label": "Alimentos" },
+    { "id": "visual", "label": "Identidade visual" }
+  ],
+  "projects": [
+    { "id": "onde-a-luz", "title": "Onde a luz nos encontra", "note": "Casais · Margem Sul", "category": "casais", "alt": "Casal em silhueta ao pôr do sol na praia", "image": "assets/casal-praia.jpg", "layout": "tall" },
+    { "id": "sim-junto-mar", "title": "Um sim junto ao mar", "note": "Casamento · Lisboa", "category": "casais", "alt": "Noivos junto ao mar num dia luminoso", "image": "assets/casamento-praia.jpg" },
+    { "id": "presenca", "title": "Presença", "note": "Retrato · Exterior", "category": "retratos", "alt": "Retrato espontâneo junto às rochas e ao mar", "image": "assets/retrato-costa.jpg" },
+    { "id": "perto-sem-pressa", "title": "Perto, sem pressa", "note": "Casais · Hora dourada", "category": "casais", "alt": "Casal abraçado na luz dourada do fim do dia", "image": "assets/casal-ouro.jpg" },
+    { "id": "entre-cenas", "title": "Entre cenas", "note": "Retrato · Lisboa", "category": "retratos", "alt": "Retrato descontraído numa rua de Lisboa", "image": "assets/retrato-azul.jpg" },
+    { "id": "feito-partilhar", "title": "Feito para partilhar", "note": "Alimentos · Em casa", "category": "alimentos", "alt": "Tarte artesanal pronta a partilhar", "image": "assets/tarte.jpg", "layout": "wide" },
+    { "id": "dia-so-nosso", "title": "Um dia só nosso", "note": "Casamento · História real", "category": "casais", "alt": "Noivos partilham um momento descontraído no dia do casamento", "image": "assets/casamento-azul.jpg" },
+    { "id": "beleza-ser", "title": "A beleza de ser", "note": "Retrato · Estúdio", "category": "retratos", "alt": "Retrato a preto e branco, espontâneo e expressivo", "image": "assets/retrato-pb.jpg" },
+    { "id": "a-espera", "title": "À espera de ti", "note": "Maternidade · Ao ar livre", "category": "casais", "alt": "Casal num momento de carinho durante a gravidez", "image": "assets/maternidade.jpg" },
+    { "id": "lado-camera", "title": "O lado de cá da câmara", "note": "Bastidores · Júlia", "category": "visual", "alt": "Júlia a fotografar com a sua câmara", "image": "assets/bastidores.jpg" },
+    { "id": "luz-fim-tarde", "title": "Luz de fim de tarde", "note": "Retrato · Margem Sul", "category": "retratos", "alt": "Retrato ao ar livre com luz suave", "image": "assets/retrato-costa.jpg" },
+    { "id": "cidade-cor", "title": "A cidade em camadas", "note": "Olhar editorial · Lisboa", "category": "visual", "alt": "Fachada amarela de edifício histórico em Lisboa", "image": "assets/edificio-lisboa.jpg" },
+    { "id": "pequenas-coisas", "title": "Pequenas coisas, bem vistas", "note": "Olhar editorial · Londres", "category": "visual", "alt": "Momento de rua observado entre a multidão de Londres", "image": "assets/londres.webp" }
+  ]
+}
