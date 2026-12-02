@@ -196,7 +196,22 @@
     return card;
   };
 
-  const applyFilter = id => {
+  let filterTimer;
+  const applyFilter = (id, { animate = false } = {}) => {
+    if (animate && window.siteMotion?.enabled && id !== activeFilter) {
+      // Fade the current photos out, then uncover the new set (the gallery keeps its height meanwhile).
+      clearTimeout(filterTimer);
+      gallery.style.minHeight = `${gallery.offsetHeight}px`;
+      gallery.classList.add('leaving');
+      filterTimer = setTimeout(() => {
+        gallery.classList.remove('leaving');
+        applyFilter(id);
+        setTimeout(() => { gallery.style.minHeight = ''; }, 900);
+      }, 260);
+      activeFilter = id;
+      filterRow.querySelectorAll('.filter').forEach(button => button.classList.toggle('active', button.dataset.filter === id));
+      return;
+    }
     activeFilter = id;
     filterRow.querySelectorAll('.filter').forEach(button => {
       const active = button.dataset.filter === id;
@@ -207,18 +222,68 @@
     allCards.forEach(card => card.classList.toggle('filtered-out', !visibleCards.includes(card)));
     visibleCards.forEach((card, index) => {
       card.classList.remove('in-view');
-      card.style.transitionDelay = `${Math.min(index * 45, 270)}ms`;
-      requestAnimationFrame(() => card.classList.add('in-view'));
+      card.style.transitionDelay = `${Math.min(index * 70, 420)}ms`;
+      requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add('in-view')));
+      setTimeout(() => { card.style.transitionDelay = ''; }, 1800); // so hover effects aren't delayed later
     });
     galleryStatus.textContent = visibleCards.length ? '' : 'Ainda não há fotografias nesta categoria.';
   };
 
-  const openPhoto = index => {
+  // ---------- photo viewer transitions ----------
+  const motionOn = () => window.siteMotion?.enabled;
+  const ease = 'cubic-bezier(.77,0,.18,1)';
+  // Where an object-fit: contain image is actually drawn inside its box.
+  const drawnRect = (img, ratio) => {
+    const box = img.getBoundingClientRect();
+    if (!ratio || !box.width || !box.height) return box;
+    const w = Math.min(box.width, box.height * ratio);
+    const h = w / ratio;
+    return { left: box.left + (box.width - w) / 2, top: box.top + (box.height - h) / 2, width: w, height: h };
+  };
+  const onScreen = r => r.bottom > 0 && r.top < window.innerHeight && r.width > 0;
+  const flyGhost = (src, from, to, { duration = 750, fadeOut = false } = {}) => {
+    const ghost = document.createElement('img');
+    ghost.className = 'lightbox-ghost';
+    ghost.src = src;
+    ghost.alt = '';
+    document.body.append(ghost);
+    const frame = r => ({ left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+    const anim = ghost.animate([{ ...frame(from), opacity: 1 }, { ...frame(to), opacity: fadeOut ? 0 : 1 }], { duration, easing: ease, fill: 'forwards' });
+    return anim.finished.catch(() => {}).then(() => ghost);
+  };
+  let zoomRun = 0;
+
+  const openPhoto = (index, direction = 0) => {
     if (!visibleCards.length) return;
+    const wasOpen = lightbox.classList.contains('open');
     activePhoto = (index + visibleCards.length) % visibleCards.length;
     const card = visibleCards[activePhoto];
     const image = card.querySelector('img');
-    lightboxImage.src = card.dataset.large || image.currentSrc || image.src;
+    const large = card.dataset.large || image.currentSrc || image.src;
+    const run = ++zoomRun;
+    if (motionOn() && !wasOpen && image.complete && image.naturalWidth) {
+      // Fly the photo from its card to its place in the viewer, then load the full-size file.
+      const from = image.getBoundingClientRect();
+      const ratio = image.naturalWidth / image.naturalHeight;
+      lightboxImage.src = image.currentSrc || image.src;
+      lightbox.classList.add('zooming');
+      lightboxImage.decode().catch(() => {}).then(() => requestAnimationFrame(() => {
+        if (run !== zoomRun) return;
+        flyGhost(image.currentSrc || image.src, from, drawnRect(lightboxImage, ratio)).then(ghost => {
+          if (run === zoomRun) lightbox.classList.remove('zooming');
+          requestAnimationFrame(() => ghost.remove());
+          const full = new Image();
+          full.onload = () => { if (run === zoomRun) lightboxImage.src = large; };
+          full.src = large;
+        });
+      }));
+    } else {
+      lightboxImage.src = large;
+      if (motionOn() && wasOpen && direction) {
+        lightboxImage.animate([{ opacity: 0, transform: `translateX(${direction * 48}px) scale(.98)` }, { opacity: 1, transform: 'none' }],
+          { duration: 520, easing: 'cubic-bezier(.16,1,.3,1)' });
+      }
+    }
     lightboxImage.alt = image.alt;
     lightboxTitle.textContent = card.dataset.title;
     lightboxNote.textContent = card.dataset.note;
@@ -228,6 +293,27 @@
     lightbox.querySelector('.lightbox-close').focus();
   };
   const closePhoto = () => {
+    if (!lightbox.classList.contains('open')) return;
+    const card = visibleCards[activePhoto];
+    const thumb = card?.querySelector('img');
+    if (motionOn() && thumb && lightboxImage.naturalWidth) {
+      // Fly back into the card if it's on screen, otherwise just fade.
+      const to = card.getBoundingClientRect();
+      const from = drawnRect(lightboxImage, lightboxImage.naturalWidth / lightboxImage.naturalHeight);
+      const run = ++zoomRun;
+      if (onScreen(to)) {
+        lightbox.classList.add('zooming');
+        flyGhost(lightboxImage.currentSrc || lightboxImage.src, from, to, { duration: 650 }).then(ghost => {
+          lightbox.classList.remove('zooming');
+          ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180 }).finished.then(() => ghost.remove());
+          if (run === zoomRun) lightboxImage.src = '';
+        });
+        lightbox.classList.remove('open');
+        lightbox.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('locked');
+        return;
+      }
+    }
     lightbox.classList.remove('open');
     lightbox.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('locked');
@@ -255,25 +341,26 @@
     }
 
     applyPortfolioCopy(data.pageCopy);
+    window.siteMotion?.prepareText();
     data.projects = data.projects.filter(project => project.visible !== false);
     const categories = new Map(data.categories.map(category => [category.id, category.label]));
     filterRow.replaceChildren(makeFilter('all', 'Tudo', data.projects.length), ...data.categories.map(category => makeFilter(category.id, category.label)));
     gallery.replaceChildren(...data.projects.map(project => makeCard(project, categories)));
     allCards = [...gallery.querySelectorAll('.photo-card')];
     allCards.forEach((card, index) => card.addEventListener('click', () => openPhoto(visibleCards.indexOf(card))));
-    filterRow.querySelectorAll('.filter').forEach(button => button.addEventListener('click', () => applyFilter(button.dataset.filter)));
+    filterRow.querySelectorAll('.filter').forEach(button => button.addEventListener('click', () => applyFilter(button.dataset.filter, { animate: true })));
     observeReveals(gallery);
     applyFilter(activeFilter);
   };
 
   lightbox.querySelector('.lightbox-close').addEventListener('click', closePhoto);
-  lightbox.querySelector('.lightbox-prev').addEventListener('click', () => openPhoto(activePhoto - 1));
-  lightbox.querySelector('.lightbox-next').addEventListener('click', () => openPhoto(activePhoto + 1));
+  lightbox.querySelector('.lightbox-prev').addEventListener('click', () => openPhoto(activePhoto - 1, -1));
+  lightbox.querySelector('.lightbox-next').addEventListener('click', () => openPhoto(activePhoto + 1, 1));
   lightbox.addEventListener('click', event => { if (event.target === lightbox) closePhoto(); });
   window.addEventListener('keydown', event => {
     if (event.key === 'Escape') { closePhoto(); closeMenu(); }
-    if (lightbox.classList.contains('open') && event.key === 'ArrowRight') openPhoto(activePhoto + 1);
-    if (lightbox.classList.contains('open') && event.key === 'ArrowLeft') openPhoto(activePhoto - 1);
+    if (lightbox.classList.contains('open') && event.key === 'ArrowRight') openPhoto(activePhoto + 1, 1);
+    if (lightbox.classList.contains('open') && event.key === 'ArrowLeft') openPhoto(activePhoto - 1, -1);
   });
 
   if (!reduceMotion && matchMedia('(pointer: fine)').matches) {
@@ -289,6 +376,7 @@
   }
 
   loadPortfolio().catch(error => {
+    window.siteMotion?.prepareText();
     galleryStatus.textContent = `Não foi possível carregar o portefólio: ${error.message}`;
   });
 })();

@@ -29,3 +29,62 @@ html.js-scrolling{scroll-behavior:auto}
 @keyframes nudge-pop{0%{scale:1}25%{scale:1.12}45%{scale:.96}65%{scale:1.05}85%{scale:.99}100%{scale:1}}
 @keyframes shine{to{transform:translateX(120%)}}
 @media(prefers-reduced-motion:reduce){.contact-button.is-live,.contact-button.nudge,.contact-button.nudge::after,.contact-button.is-live span[data-keep]{animation:none}}
+
+/* ---------- transitions (motion.js; html.motion is only set without reduced motion) ---------- */
+:root{--ease-out:cubic-bezier(.16,1,.3,1);--ease-curtain:cubic-bezier(.77,0,.18,1)}
+/* Text lines rise from behind a mask */
+.lines .line{display:block;overflow:hidden;padding:0 .12em .14em 0;margin:0 -.12em -.14em 0}
+.motion .lines .line-inner{display:block;transform:translateY(108%) rotate(2.5deg);transform-origin:left top;transition:transform 1.15s var(--ease-out);transition-delay:calc(var(--i) * 110ms + 120ms)}
+.motion .in-view .lines .line-inner{transform:none}
+.motion .hero h1{animation:none;opacity:0}
+.motion .hero h1.lines{opacity:1}
+.motion .hero h1.lines .line-inner{transform:translateY(108%) rotate(2.5deg);animation:line-up 1.25s var(--ease-out) forwards;animation-delay:calc(var(--d,1500ms) + var(--i) * 130ms);transition:none}
+@keyframes line-up{to{transform:none}}
+/* Section labels: the rule draws itself from the left */
+.motion .section-kicker{border-bottom-color:transparent;background:linear-gradient(#c9d1c7,#c9d1c7) left bottom/0% 1px no-repeat;transition:opacity .8s var(--ease),transform .8s var(--ease),background-size 1.4s .15s var(--ease-curtain)}
+.motion .section-kicker.in-view{background-size:100% 1px}
+/* Photos are uncovered like a curtain, settling from a slight zoom */
+.motion .photo-card.reveal{opacity:1;transform:none;clip-path:inset(100% 0 0 0);transition:clip-path 1.15s var(--ease-curtain),opacity .35s}
+.motion .photo-card.reveal.in-view{clip-path:inset(0 0 0 0)}
+.motion .photo-card img{scale:1.22;transition:scale 1.5s var(--ease-out),transform .9s var(--ease),filter .5s;transition-delay:inherit}
+.motion .photo-card.in-view img{scale:1}
+.motion .photo-card .photo-overlay{opacity:0;transition:opacity .6s .5s,transform .4s var(--ease)}
+.motion .photo-card.in-view .photo-overlay{opacity:1}
+.motion .gallery.leaving .photo-card{opacity:0;transition:opacity .25s ease-in}
+.media-frame{position:absolute;inset:0;overflow:hidden;display:block}
+.media-frame img{width:100%;height:100%;object-fit:cover;display:block}
+.motion .media-frame img{scale:1.16}
+.motion .about-image .media-frame{clip-path:inset(0 0 100% 0);transition:clip-path 1.4s .1s var(--ease-curtain)}
+.motion .about-image.in-view .media-frame{clip-path:inset(0 0 0 0)}
+.motion .image-stamp{scale:0;rotate:-30deg;transition:scale .9s 1.1s var(--ease-out),rotate .9s 1.1s var(--ease-out)}
+.motion .about-image.in-view .image-stamp{scale:1;rotate:0deg}
+/* Manifesto words light up as it scrolls by */
+.motion .scrub .w{opacity:.16;transition:opacity .45s ease}
+.motion .scrub .w.on{opacity:1}
+/* Steps slide in one after another */
+.motion .step.reveal{transform:translateX(-26px)}
+.motion .step.reveal.in-view{transform:none}
+.motion .step:nth-child(2){transition-delay:.12s}
+.motion .step:nth-child(3){transition-delay:.24s}
+/* Photo viewer: the picture flies from its card */
+.lightbox-ghost{position:fixed;z-index:85;object-fit:cover;pointer-events:none;will-change:left,top,width,height}
+.lightbox.zooming figure img{visibility:hidden}
+.lightbox figcaption{transition:opacity .5s .2s,transform .6s .2s var(--ease-out)}
+.motion .lightbox:not(.open) figcaption{opacity:0;transform:translateY(10px)}
+/* Readymag-style: the cover is a sheet the next section slides over */
+.motion .hero{position:sticky;top:0;z-index:0}
+.motion .hero-image{scale:calc(1 + var(--stack,0) * .12)}
+.motion .hero::after{content:'';position:absolute;inset:0;z-index:1;background:#0b1413;opacity:calc(var(--stack,0) * .65);pointer-events:none}
+.motion main>section:not(.hero){position:relative;z-index:2}
+.motion .intro-section{border-radius:28px 28px 0 0;margin-top:-28px;box-shadow:0 -18px 50px rgba(5,12,10,.22)}
+/* Sticker-like marquee band */
+.motion .marquee{rotate:-2.2deg;margin:0 -3%;padding-left:3%;padding-right:3%;background:var(--lime);color:var(--ink);border:0;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.motion .manifesto{padding-bottom:42px}
+/* "Ver" cursor over photos (mouse only) */
+.photo-cursor{position:fixed;left:0;top:0;z-index:70;width:92px;height:92px;margin:-46px 0 0 -46px;border-radius:50%;background:var(--lime);color:var(--ink);display:grid;place-items:center;font:500 15px var(--serif);font-style:italic;pointer-events:none;scale:0;transition:scale .35s cubic-bezier(.16,1,.3,1)}
+.photo-cursor.on{scale:1}
+.fine-pointer .photo-card{cursor:none}
+.magnetic{transition:translate .45s cubic-bezier(.16,1,.3,1),transform .3s,background .3s,opacity .25s}
+.contact-button.magnetic{transition:translate .45s cubic-bezier(.16,1,.3,1),transform .3s,background .3s}
+.motion .hero-caption{bottom:68px}
+@media(max-width:760px){.motion .hero-caption{bottom:50px}.motion .hero-content{bottom:calc(13% + 20px)}.motion .intro-section{border-radius:22px 22px 0 0;margin-top:-22px}}
