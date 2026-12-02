@@ -10,8 +10,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="manage.css">
+  <script defer src="page-copy.js"></script>
   <script defer src="manage.js"></script>
-</head>
+<style>#page-copy{margin:2rem 0}#page-copy details{border-bottom:1px solid #acb6aa;padding:.8rem 0}#page-copy summary{cursor:pointer;font-weight:600}#page-copy label{display:grid;gap:.4rem;margin:.75rem 0;max-width:45rem}#page-copy textarea,#page-copy select{font:inherit;padding:.6rem}#page-copy textarea{resize:vertical;min-height:4rem}</style></head>
 <body>
   <header class="manager-header"><a class="brand" href="index.html">j<span>/</span>p<span class="brand-dot">.</span></a><span>ÁREA DE EDIÇÃO</span><a class="back-link" href="index.html">Voltar ao portefólio <span>↗</span></a></header>
   <main class="manager-shell">
@@ -32,6 +33,7 @@
       <div class="toolbar-actions"><label class="button button-light" for="add-images">＋ Adicionar fotografias</label><input id="add-images" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden><button class="button button-green" id="save-project" disabled>Guardar alterações</button></div>
     </div>
 
+    <section id="page-copy" hidden><h2>Texto e alinhamento</h2><p>Escolhe uma secção. Usa uma nova linha para quebrar o texto e *asteriscos* para dar ênfase.</p><div id="copy-fields"></div></section>
     <div class="manager-grid">
       <section class="project-list" id="project-list" aria-label="Lista de fotografias"></section>
       <aside class="settings-panel">

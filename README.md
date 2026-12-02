@@ -28,3 +28,5 @@ O editor não altera ficheiros no servidor diretamente; só escreve na pasta loc
 Abre um terminal nesta pasta e inicia um servidor estático local, por exemplo `python -m http.server 8000`; visita `http://localhost:8000`. O gestor visual precisa de Chrome ou Edge e de HTTPS ou `localhost` para ter permissão de escrita na pasta selecionada.
 
 
+
+In the editor, **Mostrar na galeria** hides or restores a photo without removing it from the library. Cover and About selections are independent. Under **Texto e alinhamento**, expand a section to change its wording and alignment, then save and publish the updated portfolio.json.

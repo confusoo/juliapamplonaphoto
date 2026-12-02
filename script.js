@@ -158,6 +158,8 @@
       document.querySelector('.about-image img').alt = data.aboutAlt || 'Júlia com a câmara durante uma sessão fotográfica';
     }
 
+    applyPortfolioCopy(data.pageCopy);
+    data.projects = data.projects.filter(project => project.visible !== false);
     const categories = new Map(data.categories.map(category => [category.id, category.label]));
     filterRow.replaceChildren(makeFilter('all', 'Tudo', data.projects.length), ...data.categories.map(category => makeFilter(category.id, category.label)));
     gallery.replaceChildren(...data.projects.map(project => makeCard(project, categories)));

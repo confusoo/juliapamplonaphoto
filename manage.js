@@ -104,6 +104,13 @@
 
       const fields = document.createElement('div');
       fields.className = 'project-fields';
+      const visibility = document.createElement('label');
+      const toggle = document.createElement('input');
+      toggle.type = 'checkbox';
+      toggle.checked = project.visible !== false;
+      toggle.addEventListener('change', () => { project.visible = toggle.checked; });
+      visibility.append('Mostrar na galeria', toggle);
+      fields.append(visibility);
       fields.append(makeField('Título', project.title, value => { project.title = value; }));
       fields.append(makeField('Legenda', project.note, value => { project.note = value; }));
       fields.append(makeField('Texto alternativo', project.alt, value => { project.alt = value; }));
@@ -223,6 +230,44 @@
     say('Fotografias adicionadas. Edita os detalhes e guarda quando estiver pronto.', 'success');
   };
 
+  function renderCopy(template) {
+    const container = document.querySelector('#copy-fields');
+    container.replaceChildren();
+    portfolio.pageCopy ||= {};
+    for (const [section, ...selectors] of portfolioCopyFields) {
+      const details = document.createElement('details');
+      const summary = document.createElement('summary');
+      summary.textContent = section;
+      details.append(summary);
+      for (const [i, selector] of selectors.entries()) {
+        const original = template.querySelector(selector);
+        if (!original) continue;
+        original.querySelectorAll('br').forEach(node => node.replaceWith('\n'));
+        original.querySelectorAll('em').forEach(node => node.replaceWith('*' + node.textContent + '*'));
+        const settings = portfolio.pageCopy[selector] ||= {};
+        const label = document.createElement('label');
+        label.textContent = original.matches('h1,h2,h3') ? 'Título' : 'Texto ' + (i + 1);
+        const area = document.createElement('textarea');
+        area.value = settings.text ?? original.textContent;
+        area.oninput = () => { settings.text = area.value; };
+        label.append(area);
+        const alignment = document.createElement('label');
+        alignment.textContent = 'Alinhamento';
+        const select = document.createElement('select');
+        for (const [value, name] of [['','Original'],['left','Esquerda'],['center','Centro'],['right','Direita']]) {
+          select.add(new Option(name, value));
+        }
+        select.value = settings.align || '';
+        select.onchange = () => { settings.align = select.value; area.style.textAlign = select.value; };
+        area.style.textAlign = select.value;
+        alignment.append(select);
+        details.append(label, alignment);
+      }
+      container.append(details);
+    }
+    document.querySelector('#page-copy').hidden = false;
+  }
+
   const openProjectFolder = async () => {
     if (!window.showDirectoryPicker) {
       say('Este editor precisa do Chrome ou Edge aberto por HTTPS para escrever na pasta local.', 'error');
@@ -237,6 +282,7 @@
       if (!Array.isArray(data.projects) || !Array.isArray(data.categories)) throw new Error('portfolio.json não tem a estrutura esperada.');
       projectFolder = folder;
       portfolio = data;
+      renderCopy(new DOMParser().parseFromString(await (await indexFile.getFile()).text(), 'text/html'));
       heroProjectId = data.projects.find(project => project.image === data.heroImage)?.id || data.projects[0]?.id || null;
       aboutProjectId = data.projects.find(project => project.image === data.aboutImage)?.id || data.projects[0]?.id || null;
       folderState.textContent = `Pasta pronta: ${folder.name} · index.html, portfolio.json e assets encontrados.`;
