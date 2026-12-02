@@ -1,0 +1,32 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/mcp-server-card/v1.json",
+  "version": "1.0",
+  "protocolVersion": "2025-06-18",
+  "name": "juliapamplonaphoto",
+  "title": "Júlia Pamplona — Fotografia",
+  "description": "Read-only information about Júlia Pamplona, a photographer in Margem Sul and Lisbon (Portugal): services, areas served, how to get in touch, and the photos in her portfolio.",
+  "websiteUrl": "https://juliapamplonaphoto.com/",
+  "serverInfo": {
+    "name": "juliapamplonaphoto",
+    "title": "Júlia Pamplona — Fotografia",
+    "version": "1.0.0"
+  },
+  "endpoint": "https://juliapamplonaphoto.com/mcp",
+  "transport": {
+    "type": "streamable-http",
+    "url": "https://juliapamplonaphoto.com/mcp"
+  },
+  "remotes": [
+    { "type": "streamable-http", "url": "https://juliapamplonaphoto.com/mcp" }
+  ],
+  "capabilities": {
+    "tools": { "listChanged": false }
+  },
+  "authentication": { "required": false, "schemes": [] },
+  "tools": [
+    { "name": "get_photographer_info", "description": "Who Júlia Pamplona is, what she photographs, where, and how to contact or book her." },
+    { "name": "list_portfolio", "description": "Photos currently in the portfolio gallery, optionally filtered by category." },
+    { "name": "get_page", "description": "The website's text as Markdown (whole page, about or contact)." }
+  ],
+  "contact": { "url": "https://juliapamplonaphoto.com/contacto" }
+}

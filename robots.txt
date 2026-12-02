@@ -1,3 +1,8 @@
+# Search engines and AI assistants may find and show this site and quote it with a link.
+# The photos and texts may not be used to train AI models (see /termos).
 User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=no
 Allow: /
 Disallow: /admin/
+
+Sitemap: https://juliapamplonaphoto.com/sitemap.xml

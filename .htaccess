@@ -6,7 +6,36 @@ RedirectMatch 404 ^/admin/\.invites-import\.json$
 # Dotfiles (except .well-known for certificates).
 RedirectMatch 404 /\.(?!well-known)
 
+DirectoryIndex index.html
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # Agents asking for Markdown get the Markdown version of the home page.
+  RewriteCond %{HTTP:Accept} text/markdown [NC]
+  RewriteRule ^(index\.html)?$ markdown.php [L]
+  RewriteRule ^index\.md$ markdown.php [L]
+  # Clean URLs for the extra pages and the MCP endpoint.
+  RewriteRule ^sobre/?$ pagina.php?p=sobre [L,QSA]
+  RewriteRule ^contacto/?$ pagina.php?p=contacto [L,QSA]
+  RewriteRule ^termos/?$ termos.html [L]
+  RewriteRule ^mcp/?$ mcp.php [L,QSA]
+</IfModule>
+
+<IfModule mod_mime.c>
+  AddType text/plain .txt
+  AddType application/xml .xml
+  AddCharset utf-8 .txt .xml .json .html .md
+</IfModule>
+
 <IfModule mod_headers.c>
+  # The home page points agents at its Markdown version and llms.txt (RFC 8288).
+  <FilesMatch "^index\.html$">
+    Header set Link "</index.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/plain\", </sitemap.xml>; rel=\"sitemap\"; type=\"application/xml\""
+    Header merge Vary Accept
+  </FilesMatch>
+  <FilesMatch "^server-card\.json$">
+    Header set Access-Control-Allow-Origin "*"
+  </FilesMatch>
   <FilesMatch "\.(html|json)$">
     Header set Cache-Control "no-cache, must-revalidate"
   </FilesMatch>

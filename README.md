@@ -33,6 +33,16 @@ Para criar convites novos sem acesso ao Painel, gera-os no servidor com:
 php -r 'require "admin/lib/auth.php"; echo auth_create_invite("julia");'
 ```
 
+## Para motores de pesquisa e agentes de IA
+
+- Páginas: `/sobre` e `/contacto` (feitas a partir das secções da página inicial, com os textos do Painel, em `pagina.php`) e `/termos` (`termos.html`).
+- `sitemap.xml`, `robots.txt` (com `Sitemap:` e `Content-Signal: search=yes, ai-input=yes, ai-train=no`) e `llms.txt`.
+- JSON-LD na página inicial (negócio, pessoa, site, página, galeria) e `<link rel="canonical">`.
+- Markdown: `/index.md`, ou `/` com `Accept: text/markdown` (`markdown.php`). A página inicial anuncia-o no cabeçalho `Link`.
+- Servidor MCP só de leitura em `/mcp` (`mcp.php`) e o cartão em `/.well-known/mcp/server-card.json`.
+- WebMCP: `agent-tools.js` regista ferramentas em `navigator.modelContext` quando o navegador as suporta.
+- Tudo usa `admin/lib/site.php`. Para testar localmente com as regras do `.htaccess`: `PAINEL_DATA=/tmp/painel php -S localhost:8000 tests/router.php`.
+
 ## Publicar na Hostinger
 
 O site está ligado ao GitHub (`confusoo/juliapamplonaphoto`, branch `main`, raiz do repositório em `public_html`). Cada push publica automaticamente e não altera o conteúdo do Painel.

@@ -1,0 +1,25 @@
+# Júlia Pamplona — Fotografia
+
+> Júlia Pamplona é fotógrafa na Margem Sul e em Lisboa (Portugal). Fotografa casais e casamentos, retratos, alimentos e identidade visual, com um estilo natural e espontâneo. Marcações e perguntas por mensagem no Instagram.
+> (English: Júlia Pamplona is a photographer based in Margem Sul and Lisbon, Portugal — couples and weddings, portraits, food and visual identity. Bookings via Instagram direct message.)
+
+O site está em português de Portugal (pt-PT). Todas as fotografias são © Júlia Pamplona; podem ser mostradas em pesquisa e citadas com ligação, mas não usadas para treinar modelos de IA.
+
+## Páginas
+
+- [Início](https://juliapamplonaphoto.com/): portefólio, manifesto, sobre, processo e contacto numa só página
+- [Início em Markdown](https://juliapamplonaphoto.com/index.md): o mesmo conteúdo em texto, com a lista atual de fotografias
+- [Sobre](https://juliapamplonaphoto.com/sobre): quem é a Júlia e como decorre uma sessão
+- [Contacto](https://juliapamplonaphoto.com/contacto): como falar com a Júlia e marcar uma sessão
+- [Termos e privacidade](https://juliapamplonaphoto.com/termos): direitos de autor, uso por IA e privacidade
+
+## Perfis
+
+- [Instagram](https://www.instagram.com/juliapamplona.photo/): trabalho recente e mensagens diretas
+- [Behance](https://www.behance.net/jliamoraes2): projetos de identidade visual
+
+## Para agentes
+
+- [Servidor MCP](https://juliapamplonaphoto.com/mcp): só leitura, sem autenticação (Streamable HTTP) — ferramentas get_photographer_info, list_portfolio, get_page
+- [MCP Server Card](https://juliapamplonaphoto.com/.well-known/mcp/server-card.json)
+- [Sitemap](https://juliapamplonaphoto.com/sitemap.xml)
