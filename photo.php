@@ -4,7 +4,7 @@
 require_once __DIR__ . '/admin/lib/store.php';
 
 function photo_path(string $name): ?string {
-    if (!preg_match('/^[a-f0-9]{32}\.(jpg|webp)$/D', $name)) return null;
+    if (!preg_match('/^[a-f0-9]{32}(-1600|-3200)?\.(jpg|webp)$/D', $name) || preg_match('/-\d+\.webp$/', $name)) return null;
     $path = store_dir() . '/photos/' . $name;
     return is_file($path) ? $path : null;
 }
