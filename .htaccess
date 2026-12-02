@@ -1,5 +1,11 @@
 Options -Indexes
 
+# Private parts of the repository and the Painel's fallback data folder.
+RedirectMatch 404 ^/(tests|docs|painel-data|admin/lib)(/|$)
+RedirectMatch 404 ^/admin/\.invites-import\.json$
+# Dotfiles (except .well-known for certificates).
+RedirectMatch 404 /\.(?!well-known)
+
 <IfModule mod_headers.c>
   <FilesMatch "\.(html|json)$">
     Header set Cache-Control "no-cache, must-revalidate"
@@ -8,5 +14,6 @@ Options -Indexes
     Header set Cache-Control "public, max-age=604800"
   </FilesMatch>
   Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "same-origin"
 </IfModule>
-
