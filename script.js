@@ -144,9 +144,13 @@
   };
 
   const loadPortfolio = async () => {
-    const response = await fetch('portfolio.json', { cache: 'no-cache' });
-    if (!response.ok) throw new Error('portfolio.json não foi encontrado.');
-    const data = await response.json();
+    const fetchJson = async url => {
+      const response = await fetch(url, { cache: 'no-cache' });
+      if (!response.ok) throw new Error(`${url} não foi encontrado.`);
+      return response.json();
+    };
+    // Live content from the Painel; the repo's portfolio.json is only a fallback.
+    const data = await fetchJson('content.php').catch(() => fetchJson('portfolio.json'));
     if (!Array.isArray(data.projects) || !Array.isArray(data.categories)) throw new Error('portfolio.json está num formato inválido.');
 
     if (data.heroImage) {
