@@ -58,10 +58,16 @@ function auth_create_invite(string $user): string {
 /** Imports invites uploaded by the deploy step ([{user,h,exp}]), then deletes the file. */
 function auth_import_invites(string $file): void {
     if (!is_file($file)) return;
-    $list = json_decode((string)file_get_contents($file), true);
+    $raw = (string)file_get_contents($file);
     @unlink($file);
+    $list = json_decode($raw, true);
     if (!is_array($list)) return;
-    auth_locked(function (&$db) use ($list) {
+    $fingerprint = auth_hash($raw);
+    auth_locked(function (&$db) use ($list, $fingerprint) {
+        // A deploy can bring the same file back: never apply it twice.
+        $db['imported'] = $db['imported'] ?? [];
+        if (in_array($fingerprint, $db['imported'], true)) return;
+        $db['imported'][] = $fingerprint;
         foreach ($list as $inv) {
             $user = auth_norm_user($inv['user'] ?? '');
             if (!isset(AUTH_USERS[$user]) || !preg_match('/^[a-f0-9]{64}$/', $inv['h'] ?? '')) continue;

@@ -119,3 +119,17 @@ function test_import_invites_file() {
     ok(!is_file($file), 'import file deleted');
     eq(auth_accept_invite($token, GOOD_PW), 'julia');
 }
+
+function test_same_import_file_never_applied_twice() {
+    $token = bin2hex(random_bytes(24));
+    $content = json_encode([['user' => 'julia', 'h' => hash('sha256', $token), 'exp' => time() + 3600]]);
+    $file = store_dir() . '/import-twice.json';
+    file_put_contents($file, $content);
+    auth_import_invites($file);
+    eq(auth_accept_invite($token, GOOD_PW), 'julia');
+    file_put_contents($file, $content);     // a later deploy brings the same file back
+    auth_import_invites($file);
+    ok(!is_file($file), 'file still removed');
+    eq(auth_accept_invite($token, 'outra-palavra-passe'), null, 'used link stays dead');
+    eq(auth_login('julia', GOOD_PW, '1.1.1.1')['ok'], true, 'password unchanged');
+}
