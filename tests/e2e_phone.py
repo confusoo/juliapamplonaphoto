@@ -25,7 +25,7 @@ try:
         browser = p.chromium.launch(executable_path=os.environ.get('CHROME'), args=['--no-sandbox'])
         ctx = browser.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True, locale='pt-PT', bypass_csp=True)
         page = ctx.new_page()
-        page.on('console', lambda m: m.type == 'error' and 'INTERNET_DISCONNECTED' not in m.text and errors.append(m.text))
+        page.on('console', lambda m: m.type == 'error' and 'INTERNET_DISCONNECTED' not in m.text and '403' not in m.text and errors.append(m.text))
         page.on('pageerror', lambda e: errors.append(str(e)))
 
         page.goto(f'{BASE}/admin/?convite={token}')
@@ -96,6 +96,16 @@ try:
         page.wait_for_selector('.card')
         check('still signed in after reload', page.locator('.card').count() == 15)
 
+        # Server session expired (PHP default 24 min) but "Manter sessão iniciada" is on:
+        # the next edit must still save, without a reload.
+        ctx.clear_cookies(name='painel')
+        page.evaluate('window.__marker = 1')
+        page.locator('.card').nth(6).get_by_role('button', name='Esconder', exact=False).click()
+        page.wait_for_selector('text=Feito ✓', timeout=10000)
+        data = json.load(urllib.request.urlopen(f'{BASE}/content.php'))
+        check('edit after session expiry still saved', data['projects'][6].get('visible') is False)
+        check('no reload after session expiry', page.evaluate('window.__marker') == 1)
+
         page.click('[aria-label=Menu]')
         page.screenshot(path=f'{OUT}/7-menu.png')
         page.click('text=Terminar sessão')
@@ -113,7 +123,7 @@ try:
         front.goto(f'{BASE}/')
         front.wait_for_selector('.photo-card')
         time.sleep(1.5)
-        check('front page shows 13 visible cards', front.locator('.photo-card').count() == 13)
+        check('front page shows 12 visible cards', front.locator('.photo-card').count() == 12)
         check('front page shows new photo', front.locator('.photo-card img[src^="photo.php"]').count() == 2)
         browser.close()
 finally:

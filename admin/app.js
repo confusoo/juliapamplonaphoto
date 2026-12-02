@@ -117,6 +117,16 @@
           retry = Math.min(retry * 2, 30000);
           continue;
         }
+        if (e.status === 403 && !job.csrfRetried) {   // session renewed by "manter sessão": get the new token, retry once
+          job.csrfRetried = true;
+          try {
+            const me = await api('me');
+            state.csrf = me.csrf;
+            continue;
+          } catch (e2) {
+            if (e2.status === 0) continue;             // offline: the retry loop handles it
+          }
+        }
         queue.shift();
         if (e.status === 401) { queue.length = 0; running = false; renderLogin('A tua sessão terminou. Entra de novo.'); return; }
         if (e.status === 403) { queue.length = 0; running = false; status('Sessão desatualizada — a recarregar…', 'err', { ms: 0 }); setTimeout(() => location.reload(), 1200); return; }
@@ -135,6 +145,18 @@
     state.portfolio = portfolio;
     renderList();
   }
+
+  // Coming back to the app (e.g. after Júlia made changes): show the latest list.
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState !== 'visible' || !state.user || queue.length || running || state.uploads.size) return;
+    try {
+      const data = await api('me');
+      state.csrf = data.csrf;
+      if (!queue.length && !running) adoptServer(data.portfolio);
+    } catch (e) {
+      if (e.status === 401) renderLogin('A tua sessão terminou. Entra de novo.');
+    }
+  });
 
   window.addEventListener('beforeunload', e => {
     const busy = queue.length || [...state.uploads.values()].some(u => u.status !== 'error');
