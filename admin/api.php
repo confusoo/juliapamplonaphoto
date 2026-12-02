@@ -28,6 +28,8 @@ function session_payload(string $user): array {
         'other' => ['user' => $other, 'name' => AUTH_USERS[$other]],
         'csrf' => auth_csrf_token(),
         'portfolio' => store_read(),
+        'imaging' => images_engine(),
+        'maxUploadMb' => (int)(UPLOAD_MAX_BYTES / 1048576),
     ];
 }
 
@@ -80,7 +82,16 @@ try {
         $zip = new ZipArchive();
         $zip->open($zipPath, ZipArchive::OVERWRITE);
         $zip->addFromString('portfolio.json', json_encode(store_read(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-        foreach (glob(store_dir() . '/photos/*') ?: [] as $photo) $zip->addFile($photo, 'photos/' . basename($photo));
+        @set_time_limit(300);
+        foreach (glob(store_dir() . '/originals/*') ?: [] as $file) {   // the camera originals (already compressed: store as-is)
+            $zip->addFile($file, 'originais/' . basename($file));
+            $zip->setCompressionName('originais/' . basename($file), ZipArchive::CM_STORE);
+        }
+        foreach (glob(store_dir() . '/photos/*') ?: [] as $photo) {
+            if (str_ends_with($photo, '-1600.jpg')) continue;            // the 3200 version and originals are enough
+            $zip->addFile($photo, 'site/' . basename($photo));
+            $zip->setCompressionName('site/' . basename($photo), ZipArchive::CM_STORE);
+        }
         $zip->close();
         header('Content-Type: application/zip');
         header('Content-Disposition: attachment; filename="juliapamplona-copia-' . date('Y-m-d') . '.zip"');
@@ -105,16 +116,30 @@ try {
             $who = other_user($user);
             reply(200, ['url' => invite_url(auth_create_invite($who)), 'name' => AUTH_USERS[$who]]);
         case 'upload':
+            @set_time_limit(300);
+            $id = (string)($input['id'] ?? '');
+            if (store_index(store_read(), $id) >= 0) reply(200, ['portfolio' => store_read()]); // retried upload: already there
             $saved = upload_save($_FILES['file'] ?? []);
             $r = store_apply('add', [
-                'id' => (string)($input['id'] ?? ''),
+                'id' => $id,
                 'title' => (string)($input['title'] ?? 'Nova fotografia'),
                 'alt' => (string)($input['alt'] ?? ''),
-                'layout' => (string)($input['layout'] ?? ''),
+                'layout' => $saved['layout'],
                 'category' => (string)($input['category'] ?? ''),
                 'image' => $saved['image'],
+                'imageLarge' => $saved['imageLarge'],
             ]);
             reply($r['status'], ['portfolio' => $r['portfolio'], 'error' => $r['error']]);
+        case 'replace':
+            @set_time_limit(300);
+            $id = (string)($input['id'] ?? '');
+            if (store_index(store_read(), $id) < 0) reply(404, ['portfolio' => store_read(), 'error' => 'not found']);
+            $saved = upload_save($_FILES['file'] ?? []);
+            $r = store_apply('replace', ['id' => $id, 'image' => $saved['image'], 'imageLarge' => $saved['imageLarge'], 'layout' => $saved['layout']]);
+            reply($r['status'], ['portfolio' => $r['portfolio'], 'error' => $r['error']]);
+        case 'set_feature':
+        case 'undo_feature':
+        case 'undo_replace':
         case 'update':
         case 'move':
         case 'toggle':

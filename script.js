@@ -87,6 +87,11 @@
 
     const image = document.createElement('img');
     image.src = project.image;
+    if (project.imageLarge && project.imageLarge !== project.image) {
+      image.srcset = `${project.image} 1600w, ${project.imageLarge} 3200w`;
+      image.sizes = project.layout === 'wide' ? '(max-width: 760px) 100vw, 66vw' : '(max-width: 760px) 50vw, 33vw';
+    }
+    card.dataset.large = project.imageLarge || project.image;
     image.alt = project.alt;
     image.loading = 'lazy';
     image.decoding = 'async';
@@ -127,7 +132,7 @@
     activePhoto = (index + visibleCards.length) % visibleCards.length;
     const card = visibleCards[activePhoto];
     const image = card.querySelector('img');
-    lightboxImage.src = image.currentSrc || image.src;
+    lightboxImage.src = card.dataset.large || image.currentSrc || image.src;
     lightboxImage.alt = image.alt;
     lightboxTitle.textContent = card.dataset.title;
     lightboxNote.textContent = card.dataset.note;

@@ -35,6 +35,16 @@ php -r '$im = imagecreatetruecolor(60, 90); imagejpeg($im, "/tmp/smoke.jpg");'
 check "upload adds card" 200 "$(curl -s -o /tmp/smoke.json -w "%{http_code}" -b "$JAR" -c "$JAR" -H "X-CSRF-Token: $CSRF" -F id=foto-smoke -F layout=tall -F 'file=@/tmp/smoke.jpg;type=image/jpeg' "$BASE?a=upload")"
 IMG=$(php -r 'echo json_decode(file_get_contents("/tmp/smoke.json"), true)["portfolio"]["projects"][0]["image"];')
 check "uploaded photo served" 200 "$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:$PORT/$IMG")"
+php -r '$i = new Imagick(); $i->newPseudoImage(6000, 4000, "gradient:#c87a5a-#3c78a0"); $i->setImageFormat("jpeg"); $i->setImageCompressionQuality(95); $i->writeImage("/tmp/smoke-big.jpg");'
+check "full-size original uploads" 200 "$(curl -s -o /tmp/smoke.json -w "%{http_code}" -b "$JAR" -c "$JAR" -H "X-CSRF-Token: $CSRF" -F id=foto-grande -F 'file=@/tmp/smoke-big.jpg;type=image/jpeg' "$BASE?a=upload")"
+BIG=$(php -r '$p = json_decode(file_get_contents("/tmp/smoke.json"), true)["portfolio"]["projects"][0]; echo $p["imageLarge"];')
+check "3200 px version served" "3200" "$(curl -s "http://localhost:$PORT/$BIG" -o /tmp/smoke-out.jpg && php -r 'echo getimagesize("/tmp/smoke-out.jpg")[0];')"
+check "upload retry is idempotent" 200 "$(curl -s -o /tmp/smoke.json -w "%{http_code}" -b "$JAR" -c "$JAR" -H "X-CSRF-Token: $CSRF" -F id=foto-grande -F 'file=@/tmp/smoke-big.jpg;type=image/jpeg' "$BASE?a=upload")"
+check "still one card" "1" "$(php -r '$p = json_decode(file_get_contents("/tmp/smoke.json"), true)["portfolio"]["projects"]; echo count(array_filter($p, fn($c) => $c["id"] === "foto-grande"));')"
+check "replace photo" 200 "$(curl -s -o /tmp/smoke.json -w "%{http_code}" -b "$JAR" -c "$JAR" -H "X-CSRF-Token: $CSRF" -F id=onde-a-luz -F 'file=@/tmp/smoke-big.jpg;type=image/jpeg' "$BASE?a=replace")"
+check "set as cover" 200 "$(post -X POST "$BASE?a=set_feature" -H "X-CSRF-Token: $CSRF" -d '{"id":"onde-a-luz","which":"hero"}')"
+check "cover is the new 3200 photo" "1" "$(curl -s "http://localhost:$PORT/content.php" | php -r '$d = json_decode(stream_get_contents(STDIN), true); echo (int)preg_match("/-3200\\.jpg$/", $d["heroImage"]);')"
+check "originals not public" 404 "$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:$PORT/photo.php?f=../originals/x.jpg")"
 check "backup downloads" 200 "$(curl -s -o /dev/null -w "%{http_code}" -b "$JAR" "$BASE?a=backup")"
 check "wrong password 401" 401 "$(post -X POST "$BASE?a=login" -d '{"user":"julia","password":"errado-errado"}')"
 
