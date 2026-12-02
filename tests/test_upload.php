@@ -20,25 +20,37 @@ function test_upload_rejects_non_image() {
     eq(upload_code(tmp_file("<?php echo 'hi';")), 422);
 }
 
-function test_upload_rejects_over_4mb() {
+function test_upload_rejects_over_60mb() {
     $f = tmp_file(image_bytes('jpg'));
-    $f['size'] = 4 * 1024 * 1024 + 1;
+    $f['size'] = 60 * 1024 * 1024 + 1;
     eq(upload_code($f), 413);
     eq(upload_code(['tmp_name' => '', 'error' => UPLOAD_ERR_INI_SIZE, 'size' => 0]), 413);
 }
 
-function test_upload_rejects_png() {
-    eq(upload_code(tmp_file(image_bytes('png'))), 422);
+function test_upload_accepts_20mb_original() {
+    $f = tmp_file(image_bytes('jpg'));
+    $f['size'] = 20 * 1024 * 1024;
+    eq(upload_code($f), 200);
+}
+
+function test_upload_accepts_png_and_webp() {
+    eq(upload_code(tmp_file(image_bytes('png'))), 200);
+    eq(upload_code(tmp_file(image_bytes('webp'))), 200);
 }
 
 function test_upload_rejects_missing_file() {
     eq(upload_code(['tmp_name' => '', 'error' => UPLOAD_ERR_NO_FILE, 'size' => 0]), 422);
 }
 
-function test_upload_saves_random_name() {
+function test_upload_saves_random_names() {
     $r = upload_save(tmp_file(image_bytes('jpg')));
-    ok(preg_match('/^photo\.php\?f=([a-f0-9]{32})\.jpg$/', $r['image'], $m) === 1, 'image url');
-    ok(is_file(store_dir() . '/photos/' . $m[1] . '.jpg'), 'file stored');
-    $w = upload_save(tmp_file(image_bytes('webp')));
-    ok(str_ends_with($w['image'], '.webp'), 'webp kept');
+    ok(preg_match('/^photo\.php\?f=([a-f0-9]{32})-1600\.jpg$/', $r['image'], $m) === 1, 'image url');
+    eq($r['imageLarge'], "photo.php?f={$m[1]}-3200.jpg");
+    eq($r['original'], "{$m[1]}.jpg");
+}
+
+function test_failed_processing_leaves_nothing() {
+    $before = glob(store_dir() . '/originals/*') ?: [];
+    upload_code(tmp_file("GIF89a" . str_repeat("\0", 20))); // looks like GIF, cannot decode
+    eq(glob(store_dir() . '/originals/*') ?: [], $before);
 }

@@ -7,6 +7,10 @@ const STORE_ID_PATTERN = '/^[a-z0-9][a-z0-9-]{0,79}$/';
 const STORE_EDITABLE = ['title', 'note', 'category', 'alt', 'layout'];
 const STORE_LAYOUTS = ['', 'tall', 'wide'];
 const STORE_TRASH_DAYS = 30;
+const STORE_FEATURES = ['hero' => 'heroImage', 'about' => 'aboutImage'];
+
+/** heroImage -> heroAlt, aboutImage -> aboutAlt (the keys script.js reads). */
+function store_alt_key(string $imageKey): string { return str_replace('Image', 'Alt', $imageKey); }
 
 $GLOBALS['store_dir_cache'] = null;
 
@@ -27,7 +31,7 @@ function store_dir(): string {
     foreach ($candidates as $dir) {
         if (!is_dir($dir) && !@mkdir($dir, 0750, true)) continue;
         if (!is_writable($dir)) continue;
-        foreach (['photos', 'trash'] as $sub) if (!is_dir("$dir/$sub")) @mkdir("$dir/$sub", 0750);
+        foreach (['photos', 'originals', 'trash'] as $sub) if (!is_dir("$dir/$sub")) @mkdir("$dir/$sub", 0750);
         if (str_starts_with($dir, store_repo_root() . '/') && !is_file("$dir/.htaccess")) {
             file_put_contents("$dir/.htaccess", "Require all denied\n");
         }
@@ -102,6 +106,7 @@ function store_apply(string $op, array $args): array {
 
 /** Mutates $p in place. Returns [status, error]. */
 function store_mutate(array &$p, string $op, array $args): array {
+    if ($op === 'undo_feature') return store_undo_feature($p, (string)($args['which'] ?? ''));
     $id = $args['id'] ?? null;
     if (!is_string($id) || !preg_match(STORE_ID_PATTERN, $id)) return [422, 'invalid id'];
     $i = store_index($p, $id);
@@ -120,9 +125,56 @@ function store_mutate(array &$p, string $op, array $args): array {
                 'category' => $category,
                 'alt' => store_clean_text($args['alt'] ?? ''),
                 'image' => $image,
+                'imageLarge' => (string)($args['imageLarge'] ?? '') ?: $image,
                 'layout' => $layout,
                 'visible' => true,
             ]);
+            return [200, null];
+
+        case 'replace':
+            if ($i < 0) return [404, 'not found'];
+            $image = (string)($args['image'] ?? '');
+            if ($image === '') return [422, 'missing image'];
+            $large = (string)($args['imageLarge'] ?? '') ?: $image;
+            $card = &$p['projects'][$i];
+            $old = ['image' => $card['image'] ?? '', 'imageLarge' => $card['imageLarge'] ?? null, 'layout' => $card['layout'] ?? '', 'features' => []];
+            foreach (STORE_FEATURES as $which => $key) {
+                if (in_array($p[$key] ?? null, array_filter([$old['image'], $old['imageLarge']]), true)) {
+                    $old['features'][$which] = ['image' => $p[$key], 'alt' => $p[store_alt_key($key)] ?? ''];
+                    $p[$key] = $large;
+                }
+            }
+            store_write_json(store_dir() . "/trash/$id.photo.json", $old + ['replacedAt' => time()]);
+            $card['image'] = $image;
+            $card['imageLarge'] = $large;
+            if (in_array($args['layout'] ?? null, STORE_LAYOUTS, true)) $card['layout'] = $args['layout'];
+            return [200, null];
+
+        case 'undo_replace':
+            if ($i < 0) return [404, 'not found'];
+            $file = store_dir() . "/trash/$id.photo.json";
+            if (!is_file($file)) return [404, 'nothing to undo'];
+            $old = json_decode((string)file_get_contents($file), true);
+            if (!is_array($old) || empty($old['image'])) return [404, 'nothing to undo'];
+            $card = &$p['projects'][$i];
+            $card['image'] = $old['image'];
+            if ($old['imageLarge']) $card['imageLarge'] = $old['imageLarge']; else unset($card['imageLarge']);
+            $card['layout'] = $old['layout'] ?? '';
+            foreach ($old['features'] ?? [] as $which => $f) {
+                $key = STORE_FEATURES[$which] ?? null;
+                if ($key) { $p[$key] = $f['image']; $p[store_alt_key($key)] = $f['alt']; }
+            }
+            unlink($file);
+            return [200, null];
+
+        case 'set_feature':
+            if ($i < 0) return [404, 'not found'];
+            $key = STORE_FEATURES[$args['which'] ?? ''] ?? null;
+            if (!$key) return [422, 'invalid feature'];
+            $card = $p['projects'][$i];
+            store_write_json(store_dir() . '/trash/feature-' . $args['which'] . '.json', ['image' => $p[$key] ?? '', 'alt' => $p[store_alt_key($key)] ?? '', 'at' => time()]);
+            $p[$key] = ($card['imageLarge'] ?? '') ?: $card['image'];
+            $p[store_alt_key($key)] = $card['alt'] ?? '';
             return [200, null];
 
         case 'update':
@@ -166,4 +218,17 @@ function store_mutate(array &$p, string $op, array $args): array {
             return [200, null];
     }
     return [422, 'unknown op'];
+}
+
+function store_undo_feature(array &$p, string $which): array {
+    $key = STORE_FEATURES[$which] ?? null;
+    if (!$key) return [422, 'invalid feature'];
+    $file = store_dir() . "/trash/feature-$which.json";
+    if (!is_file($file)) return [404, 'nothing to undo'];
+    $old = json_decode((string)file_get_contents($file), true);
+    unlink($file);
+    if (!is_array($old)) return [404, 'nothing to undo'];
+    $p[$key] = $old['image'];
+    $p[store_alt_key($key)] = $old['alt'];
+    return [200, null];
 }
