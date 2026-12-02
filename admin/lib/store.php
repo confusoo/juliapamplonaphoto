@@ -8,6 +8,8 @@ const STORE_EDITABLE = ['title', 'note', 'category', 'alt', 'layout'];
 const STORE_LAYOUTS = ['', 'tall', 'wide'];
 const STORE_TRASH_DAYS = 30;
 const STORE_FEATURES = ['hero' => 'heroImage', 'about' => 'aboutImage'];
+const STORE_COPY_MAX_KEYS = 200;
+const STORE_COLOR_PATTERN = '/^#[0-9a-f]{6}$/';
 
 /** heroImage -> heroAlt, aboutImage -> aboutAlt (the keys script.js reads). */
 function store_alt_key(string $imageKey): string { return str_replace('Image', 'Alt', $imageKey); }
@@ -107,6 +109,7 @@ function store_apply(string $op, array $args): array {
 /** Mutates $p in place. Returns [status, error]. */
 function store_mutate(array &$p, string $op, array $args): array {
     if ($op === 'undo_feature') return store_undo_feature($p, (string)($args['which'] ?? ''));
+    if ($op === 'copy') return store_set_copy($p, $args);
     $id = $args['id'] ?? null;
     if (!is_string($id) || !preg_match(STORE_ID_PATTERN, $id)) return [422, 'invalid id'];
     $i = store_index($p, $id);
@@ -230,5 +233,41 @@ function store_undo_feature(array &$p, string $which): array {
     if (!is_array($old)) return [404, 'nothing to undo'];
     $p[$key] = $old['image'];
     $p[store_alt_key($key)] = $old['alt'];
+    return [200, null];
+}
+
+/**
+ * Page texts (pageCopy), keyed by the CSS selector page-copy.js lists.
+ * Args: key, and any of text, color, accent, href. An empty value means "back to the original".
+ */
+function store_set_copy(array &$p, array $args): array {
+    $key = $args['key'] ?? null;
+    if (!is_string($key) || $key === '' || strlen($key) > 200 || preg_match('/[\x00-\x1F\x7F<>{}]/', $key)) return [422, 'invalid key'];
+    $copy = is_array($p['pageCopy'] ?? null) ? $p['pageCopy'] : [];
+    $entry = is_array($copy[$key] ?? null) ? $copy[$key] : [];
+    if (!isset($copy[$key]) && count($copy) >= STORE_COPY_MAX_KEYS) return [422, 'too many texts'];
+
+    if (array_key_exists('text', $args)) {
+        $text = str_replace(["\r\n", "\r"], "\n", (string)$args['text']);
+        $text = preg_replace('/[\x00-\x09\x0B-\x1F\x7F]+/u', ' ', $text);
+        $text = mb_substr(trim(preg_replace('/[ \t]*\n[ \t]*/', "\n", $text)), 0, 1500);
+        if ($text === '') unset($entry['text']); else $entry['text'] = $text;
+    }
+    foreach (['color', 'accent'] as $field) {
+        if (!array_key_exists($field, $args)) continue;
+        $color = strtolower(trim((string)$args[$field]));
+        if ($color === '') unset($entry[$field]);
+        elseif (preg_match(STORE_COLOR_PATTERN, $color)) $entry[$field] = $color;
+        else return [422, 'invalid color'];
+    }
+    if (array_key_exists('href', $args)) {
+        $href = trim((string)$args['href']);
+        if ($href === '') unset($entry['href']);
+        elseif (strlen($href) <= 300 && preg_match('#^https://[^\s"\'<>]+$#', $href)) $entry['href'] = $href;
+        else return [422, 'invalid link'];
+    }
+
+    if ($entry) $copy[$key] = $entry; else unset($copy[$key]);
+    if ($copy) $p['pageCopy'] = $copy; else unset($p['pageCopy']);
     return [200, null];
 }

@@ -138,6 +138,9 @@ try {
             $saved = upload_save($_FILES['file'] ?? []);
             $r = store_apply('replace', ['id' => $id, 'image' => $saved['image'], 'imageLarge' => $saved['imageLarge'], 'layout' => $saved['layout']]);
             reply($r['status'], ['portfolio' => $r['portfolio'], 'error' => $r['error']]);
+        case 'copy':
+            $r = store_apply('copy', $input);
+            reply($r['status'], ['portfolio' => $r['portfolio'], 'error' => $r['error']]);
         case 'set_feature':
         case 'undo_feature':
         case 'undo_replace':

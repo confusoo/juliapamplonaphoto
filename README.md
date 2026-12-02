@@ -10,6 +10,7 @@ Abre `https://juliapamplonaphoto.com/admin` no telemóvel.
 - **Adicionar fotos:** escolhe várias do rolo da câmara. São reduzidas no telemóvel (2000 px, sem localização GPS) antes de enviar.
 - **Em cada cartão:** ↑ ↓ mudam a ordem, 👁 esconde ou mostra no site e 🗑 apaga (há 6 segundos para "Anular"). Toca na fotografia para mudar o título, a legenda, a categoria e a descrição.
 - Tudo é guardado na hora. Não há botão Guardar.
+- **Separador "Textos e cores":** todos os textos do site (menu, capa, galeria, manifesto, Sobre, processo, contacto, rodapé) e os endereços do Instagram e do Behance. Cada texto tem a sua cor e, se tiver palavras em *itálico* (entre asteriscos), a cor do itálico. "Repor original" volta ao texto e às cores do `index.html`. A lista de campos está em `page-copy.js`.
 - **Menu ⋯:** ver o site, gerar um link novo para a outra pessoa (por exemplo, se esqueceu a palavra-passe), mudar a tua palavra-passe, descarregar uma cópia de segurança e terminar sessão.
 
 ### Onde fica o conteúdo

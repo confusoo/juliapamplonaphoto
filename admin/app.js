@@ -433,16 +433,178 @@
   let listEl;
   function renderMain() {
     document.title = 'Painel — Júlia Pamplona';
+    const tab = sessionStorage.getItem('painel:tab') === 'textos' ? 'textos' : 'fotos';
+    const tabs = h('nav', { class: 'tabs', 'aria-label': 'Secções do painel' },
+      ...[['fotos', 'Fotografias'], ['textos', 'Textos e cores']].map(([id, label]) =>
+        h('button', { type: 'button', 'aria-pressed': String(tab === id), onclick: () => { sessionStorage.setItem('painel:tab', id); renderMain(); } }, label)));
+    const header = h('header', { class: 'top' },
+      h('div', { class: 'title' }, brand(), h('strong', {}, 'Painel')),
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Menu', onclick: openMenu }, '⋯'));
+    if (tab === 'textos') {
+      listEl = null;
+      const textsEl = h('main', { class: 'list texts' }, h('p', { class: 'empty' }, 'A carregar os textos do site…'));
+      app.replaceChildren(header, tabs, textsEl);
+      renderTexts(textsEl);
+      return;
+    }
     const picker = h('input', { type: 'file', accept: 'image/*', multiple: true, onchange: e => { addFiles(e.target.files); e.target.value = ''; } });
     listEl = h('div', { id: 'cards' });
-    app.replaceChildren(
-      h('header', { class: 'top' },
-        h('div', { class: 'title' }, brand(), h('strong', {}, 'Painel')),
-        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Menu', onclick: openMenu }, '⋯')),
+    app.replaceChildren(header, tabs,
       h('main', { class: 'list' },
         h('label', { class: 'add' }, picker, '＋ Adicionar fotos'),
         listEl));
     renderList();
+  }
+
+  // ---------- page texts and colours ----------
+  const pageCopy = () => {
+    if (!state.portfolio.pageCopy || Array.isArray(state.portfolio.pageCopy)) state.portfolio.pageCopy = {};
+    return state.portfolio.pageCopy;
+  };
+
+  function opCopy(key, fields) {
+    const copy = pageCopy();
+    const entry = { ...(copy[key] || {}) };
+    for (const [k, v] of Object.entries(fields)) { if (v) entry[k] = v; else delete entry[k]; }
+    if (Object.keys(entry).length) copy[key] = entry; else delete copy[key];
+    enqueue({ send: () => api('copy', { key, ...fields }) });
+  }
+
+  const toHex = rgb => {
+    const m = String(rgb).match(/\d+(\.\d+)?/g);
+    if (!m || m.length < 3) return '';
+    return '#' + m.slice(0, 3).map(n => Math.round(+n).toString(16).padStart(2, '0')).join('');
+  };
+
+  // The site's original texts and colours, read from index.html itself (rendered off-screen,
+  // without its scripts), so the Painel never needs its own copy of them.
+  let originals = null;
+  async function loadOriginals() {
+    if (originals) return originals;
+    const res = await fetch('/index.html', { cache: 'no-cache', credentials: 'same-origin' });
+    if (!res.ok) throw new Error('index.html');
+    const html = (await res.text()).replace(/<script[\s\S]*?<\/script>/gi, '');
+    const frame = h('iframe', { class: 'measure', 'aria-hidden': 'true', tabindex: '-1' });
+    frame.srcdoc = html.replace(/\b(href|src)="(?![a-z]+:|\/|#)/gi, '$1="/'); // site-relative URLs (the Painel's CSP forbids <base>)
+    const loaded = new Promise(r => frame.addEventListener('load', r, { once: true }));
+    document.body.append(frame);
+    await Promise.race([loaded, sleep(4000)]);
+    const doc = frame.contentDocument;
+    const win = frame.contentWindow;
+    const out = {};
+    for (const group of portfolioCopyGroups) {
+      for (const [key, , kind] of group.fields) {
+        const node = doc?.querySelector(key);
+        if (!node) continue;
+        if (kind === 'href') { out[key] = { href: node.getAttribute('href') || '' }; continue; }
+        const em = node.querySelector('em');
+        out[key] = {
+          text: readPortfolioCopy(node),
+          color: toHex(win.getComputedStyle(node).color) || '#17211e',
+          accent: em ? toHex(win.getComputedStyle(em).color) : '',
+        };
+      }
+    }
+    frame.remove();
+    return originals = out;
+  }
+
+  async function renderTexts(root) {
+    let base;
+    try { base = await loadOriginals(); }
+    catch { root.replaceChildren(h('p', { class: 'empty' }, 'Não foi possível ler os textos do site. Verifica a ligação e tenta de novo.')); return; }
+    if (!root.isConnected) return;
+
+    const field = (key, label, kind) => {
+      const orig = base[key];
+      if (!orig) return null;
+      const saved = () => pageCopy()[key] || {};
+      const wrap = h('div', { class: 'tf' });
+      const reset = h('button', { type: 'button', class: 'reset', onclick: () => {
+        const cur = saved();
+        const clear = Object.fromEntries(Object.keys(cur).filter(k => k !== 'align').map(k => [k, '']));
+        if (Object.keys(clear).length) opCopy(key, clear);
+        draw();
+      } }, 'Repor original');
+
+      if (kind === 'href') {
+        const input = h('input', { type: 'url', inputmode: 'url', value: saved().href || orig.href, enterkeyhint: 'done', autocomplete: 'off', spellcheck: 'false' });
+        const err = h('span', { class: 'tf-err', role: 'alert' });
+        const commit = () => {
+          const v = input.value.trim();
+          if (v && !/^https:\/\/[^\s"'<>]+$/.test(v)) { err.textContent = 'O endereço tem de começar por https://'; return; }
+          err.textContent = '';
+          const next = v === orig.href ? '' : v;
+          if (next !== (saved().href || '')) opCopy(key, { href: next });
+          reset.hidden = !saved().href;
+        };
+        input.addEventListener('change', commit);
+        input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
+        reset.hidden = !saved().href;
+        reset.onclick = () => { if (saved().href) opCopy(key, { href: '' }); input.value = orig.href; reset.hidden = true; };
+        wrap.append(h('div', { class: 'tf-head' }, h('span', {}, label), reset), input, err);
+        return wrap;
+      }
+
+      function draw() {
+        const cur = saved();
+        const text = cur.text || orig.text;
+        const area = h('textarea', { rows: Math.min(6, Math.max(1, text.split('\n').length + Math.floor(text.length / 38))), maxlength: 1500 }, text);
+        let timer;
+        const flush = () => {
+          clearTimeout(timer);
+          const v = area.value.replace(/\s+$/, '');
+          const next = v.trim() === '' || v.trim() === orig.text ? '' : v;
+          if (next !== (saved().text || '')) { opCopy(key, { text: next }); syncReset(); }
+          accentBox.hidden = !/\*[^*]+\*/.test(area.value);
+        };
+        area.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(flush, 800); });
+        area.addEventListener('change', flush);
+        area.addEventListener('blur', () => { if (!area.value.trim()) area.value = orig.text; });
+
+        const swatch = (which, title, fallback) => {
+          const value = cur[which] || fallback || '#17211e';
+          const input = h('input', { type: 'color', value, 'aria-label': `${title}: ${label}` });
+          const dot = h('span', { class: 'dot' });
+          dot.style.background = value;
+          const tag = h('small', {}, cur[which] ? value.toUpperCase() : 'original');
+          input.addEventListener('input', () => { dot.style.background = input.value; tag.textContent = input.value.toUpperCase(); });
+          input.addEventListener('change', () => {
+            const next = input.value.toLowerCase() === (fallback || '').toLowerCase() ? '' : input.value.toLowerCase();
+            if (next !== (saved()[which] || '')) opCopy(key, { [which]: next });
+            tag.textContent = next ? next.toUpperCase() : 'original';
+            syncReset();
+          });
+          return h('label', { class: 'swatch' }, input, dot, h('span', {}, title, ' ', tag));
+        };
+        const accentBox = swatch('accent', 'Cor do itálico', orig.accent || '#718b45');
+        accentBox.hidden = !/\*[^*]+\*/.test(text);
+        const syncReset = () => { reset.hidden = !['text', 'color', 'accent'].some(k => saved()[k]); };
+        syncReset();
+        wrap.replaceChildren(
+          h('div', { class: 'tf-head' }, h('span', {}, label), reset),
+          area,
+          h('div', { class: 'swatches' }, swatch('color', 'Cor do texto', orig.color), accentBox));
+      }
+      draw();
+      return wrap;
+    };
+
+    const groups = portfolioCopyGroups.map((g, i) => {
+      const fields = g.fields.map(([key, label, kind]) => field(key, label, kind)).filter(Boolean);
+      if (!fields.length) return null;
+      const edited = g.fields.filter(([key]) => pageCopy()[key]).length;
+      return h('details', { class: 'tgroup', open: i === 1 },
+        h('summary', {}, h('span', {}, g.name), edited ? h('span', { class: 'tag feat' }, `${edited} alterado${edited > 1 ? 's' : ''}`) : null),
+        ...fields);
+    }).filter(Boolean);
+
+    root.replaceChildren(
+      h('div', { class: 'tips' },
+        h('p', {}, 'Muda qualquer texto do site. Fica guardado na hora — não há botão Guardar.'),
+        h('p', {}, 'Para ', h('em', {}, 'itálico'), ', põe as palavras entre *asteriscos*. Enter muda de linha. Deixar em branco volta ao texto original.'),
+        h('a', { class: 'btn btn-ghost', href: '/', target: '_blank', rel: 'noopener' }, '↗ Ver o site')),
+      ...groups);
   }
 
   function renderList(flashId = null) {

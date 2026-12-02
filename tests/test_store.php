@@ -162,3 +162,40 @@ function test_feature_alt_uses_site_keys() {
     eq($r['portfolio']['aboutAlt'], $card['alt']);
     ok(!array_key_exists('aboutImageAlt', $r['portfolio']), 'no stray key');
 }
+
+function test_copy_sets_text_colors_and_link() {
+    $r = store_apply('copy', ['key' => '#hero-title', 'text' => "  Linha um\r\n*dois*  ", 'color' => '#AABBCC', 'accent' => '#112233']);
+    eq($r['status'], 200);
+    eq($r['portfolio']['pageCopy']['#hero-title'], ['text' => "Linha um\n*dois*", 'color' => '#aabbcc', 'accent' => '#112233']);
+    $r = store_apply('copy', ['key' => 'a[href*="instagram.com"]', 'href' => 'https://www.instagram.com/outra/']);
+    eq($r['portfolio']['pageCopy']['a[href*="instagram.com"]']['href'], 'https://www.instagram.com/outra/');
+    eq(store_read()['pageCopy']['#hero-title']['color'], '#aabbcc', 'saved to disk');
+}
+
+function test_copy_empty_values_reset_to_original() {
+    store_apply('copy', ['key' => '.contact-note', 'text' => 'Olá', 'color' => '#ffffff']);
+    $r = store_apply('copy', ['key' => '.contact-note', 'color' => '']);
+    eq($r['portfolio']['pageCopy']['.contact-note'], ['text' => 'Olá'], 'only the colour reset');
+    $r = store_apply('copy', ['key' => '.contact-note', 'text' => '   ']);
+    ok(!isset($r['portfolio']['pageCopy']['.contact-note']), 'entry removed when nothing is left');
+}
+
+function test_copy_keeps_other_fields_of_an_entry() {
+    store_apply('copy', ['key' => '.manifesto-sub', 'text' => 'Texto']);
+    $r = store_apply('copy', ['key' => '.manifesto-sub', 'accent' => '#00ff00']);
+    eq($r['portfolio']['pageCopy']['.manifesto-sub'], ['text' => 'Texto', 'accent' => '#00ff00']);
+}
+
+function test_copy_rejects_bad_input() {
+    eq(store_apply('copy', ['key' => '', 'text' => 'x'])['status'], 422);
+    eq(store_apply('copy', ['key' => '<script>', 'text' => 'x'])['status'], 422);
+    eq(store_apply('copy', ['key' => '.x', 'color' => 'red; background:url(x)'])['status'], 422);
+    eq(store_apply('copy', ['key' => '.x', 'href' => 'javascript:alert(1)'])['status'], 422);
+    eq(store_apply('copy', ['key' => '.x', 'href' => 'http://insecure.example'])['status'], 422);
+    ok(empty(store_read()['pageCopy'] ?? []), 'nothing saved');
+}
+
+function test_copy_text_is_capped() {
+    $r = store_apply('copy', ['key' => '.x', 'text' => str_repeat('a', 5000)]);
+    eq(mb_strlen($r['portfolio']['pageCopy']['.x']['text']), 1500);
+}

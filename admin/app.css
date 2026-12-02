@@ -120,3 +120,34 @@ dialog.sheet[open] { animation: up .3s var(--ease); }
 .features .btn { min-height: 48px; font-size: 15px; padding: 0 12px; }
 .features .btn:disabled { opacity: 1; background: var(--lime); border-color: var(--lime); color: var(--ink); }
 .missing-img { display: grid; place-items: center; width: 100%; height: 100%; background: #fde3d8; color: var(--danger); font: 600 28px var(--serif); }
+
+/* Tabs: Fotografias | Textos e cores */
+.tabs { position: sticky; top: 61px; z-index: 9; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-width: 640px; margin: 0 auto; padding: 10px 16px 0; background: var(--paper); }
+.tabs button { min-height: 44px; border: 1px solid var(--line); border-radius: 99px; background: transparent; font-weight: 600; font-size: 15px; color: var(--muted); }
+.tabs button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+
+/* Page texts */
+.texts .tips { display: grid; gap: 8px; margin-bottom: 14px; padding: 14px 16px; border-radius: var(--radius); background: #fff; font-size: 14px; color: var(--muted); }
+.texts .tips p { margin: 0; }
+.texts .tips .btn { color: var(--ink); text-decoration: none; justify-self: start; min-height: 40px; padding: 8px 14px; font-size: 14px; }
+.tgroup { margin-bottom: 10px; border-radius: var(--radius); background: #fff; box-shadow: 0 1px 0 var(--line); }
+.tgroup summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 56px; padding: 0 16px; font: 500 20px var(--serif); cursor: pointer; list-style: none; }
+.tgroup summary::-webkit-details-marker { display: none; }
+.tgroup summary::after { content: '＋'; font: 400 18px var(--sans); color: var(--muted); }
+.tgroup[open] summary::after { content: '−'; }
+.tgroup summary .tag { margin-left: auto; font-family: var(--sans); }
+.tf { display: grid; gap: 8px; padding: 14px 16px; border-top: 1px solid var(--line); }
+.tf-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 500; color: var(--muted); }
+.tf .reset { border: 0; background: none; padding: 6px 0; font-size: 13px; color: var(--danger); text-decoration: underline; }
+.tf textarea, .tf input[type=url] { width: 100%; min-height: 50px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: #fff; font-size: 17px; color: var(--ink); resize: vertical; }
+.tf textarea:focus, .tf input[type=url]:focus { outline: none; border-color: var(--ink); }
+.tf-err { font-size: 13px; color: var(--danger); }
+.tf-err:empty { display: none; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatch { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 12px 6px 6px; border: 1px solid var(--line); border-radius: 99px; font-size: 13px; color: var(--ink); }
+.swatch[hidden] { display: none; }
+.swatch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.swatch .dot { width: 28px; height: 28px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
+.swatch small { color: var(--muted); }
+.swatch:has(input:focus-visible) { outline: 2px solid var(--orange); outline-offset: 2px; }
+iframe.measure { position: fixed; left: -10000px; top: 0; width: 1280px; height: 900px; border: 0; visibility: hidden; }

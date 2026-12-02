@@ -1,32 +1,119 @@
-const portfolioCopyFields = [
-  ['Capa', '#hero-title', '.hero-bottom p'],
-  ['Galeria', '.intro-copy h2', '.intro-copy p', '.gallery-foot > span'],
-  ['Manifesto', '.manifesto-inner p', '.manifesto-sub'],
-  ['Sobre', '.about-copy h2', '.about-copy p:nth-of-type(1)', '.about-copy p:nth-of-type(2)'],
-  ['Processo', '.process-head h2', '.process-head p'],
-  ...[1, 2, 3].map(n => ['Passo ' + n, '.step:nth-child(' + n + ') h3', '.step:nth-child(' + n + ') p']),
-  ['Contacto', '.contact-inner h2', '.contact-note']
+// Every editable text on the front page. Shared by the site (applies the saved
+// texts) and the Painel (lists them as fields). The key of each field is its CSS
+// selector, which is also the key saved in portfolio.json -> pageCopy.
+// Each saved entry can hold text, color (whole text), accent (the *italic* words) and href.
+// Elements marked data-keep (arrows ↗, stars ✳) stay when a text is replaced.
+const portfolioCopyGroups = [
+  { name: 'Topo e menu', fields: [
+    ['.desktop-nav a:nth-child(1), .mobile-menu a:nth-child(1)', 'Menu: 1.º link'],
+    ['.desktop-nav a:nth-child(2), .mobile-menu a:nth-child(2)', 'Menu: 2.º link'],
+    ['.desktop-nav a:nth-child(3), .mobile-menu a:nth-child(3)', 'Menu: 3.º link'],
+    ['.nav-cta', 'Botão do topo'],
+    ['.mobile-menu small', 'Rodapé do menu (telemóvel)'],
+  ] },
+  { name: 'Capa', fields: [
+    ['.hero-eyebrow', 'Frase pequena por cima do título'],
+    ['#hero-title', 'Título'],
+    ['.hero-bottom p', 'Subtítulo'],
+    ['.hero-caption span:first-child', 'Legenda em baixo (esquerda)'],
+    ['.hero-caption span:last-child', 'Legenda em baixo (direita)'],
+    ['.hero-vertical', 'Texto vertical (computador)'],
+  ] },
+  { name: 'Galeria', fields: [
+    ['.intro-section .section-kicker span:first-child', 'Etiqueta da secção (esquerda)'],
+    ['.intro-section .section-kicker span:last-child', 'Etiqueta da secção (direita)'],
+    ['.intro-copy h2', 'Título'],
+    ['.intro-copy p', 'Texto'],
+    ['.gallery-foot > span', 'Frase por baixo das fotografias'],
+    ['.gallery-foot a', 'Link por baixo das fotografias'],
+  ] },
+  { name: 'Manifesto', fields: [
+    ['.manifesto-inner p', 'Frase grande'],
+    ['.manifesto-sub', 'Frase pequena'],
+    ['.marquee-track span', 'Faixa em movimento'],
+  ] },
+  { name: 'Sobre', fields: [
+    ['.about .section-kicker span:first-child', 'Etiqueta da secção (esquerda)'],
+    ['.about .section-kicker span:last-child', 'Etiqueta da secção (direita)'],
+    ['.about-copy h2', 'Título'],
+    ['.about-copy p:nth-of-type(1)', '1.º parágrafo'],
+    ['.about-copy p:nth-of-type(2)', '2.º parágrafo'],
+    ['.about-copy .text-link', 'Link'],
+    ['.image-stamp', 'Selo redondo na fotografia'],
+  ] },
+  { name: 'Processo', fields: [
+    ['.process .section-kicker span:first-child', 'Etiqueta da secção (esquerda)'],
+    ['.process .section-kicker span:last-child', 'Etiqueta da secção (direita)'],
+    ['.process-head h2', 'Título'],
+    ['.process-head p', 'Texto'],
+    ...[1, 2, 3].flatMap(n => [
+      ['.step:nth-child(' + n + ') h3', 'Passo ' + n + ': título'],
+      ['.step:nth-child(' + n + ') p', 'Passo ' + n + ': texto'],
+    ]),
+  ] },
+  { name: 'Contacto', fields: [
+    ['.contact-inner .eyebrow', 'Etiqueta por cima do título'],
+    ['.contact-inner h2', 'Título'],
+    ['.contact-note', 'Texto'],
+    ['.contact-button', 'Botão'],
+    ['.contact-side', 'Texto vertical (computador)'],
+  ] },
+  { name: 'Rodapé', fields: [
+    ['.footer > span', 'Frase'],
+    ['.footer div a:nth-child(1)', '1.º link'],
+    ['.footer div a:nth-child(2)', '2.º link'],
+    ['.footer small', 'Direitos de autor'],
+  ] },
+  { name: 'Ligações', fields: [
+    ['a[href*="instagram.com"]', 'Endereço do Instagram', 'href'],
+    ['a[href*="behance.net"]', 'Endereço do Behance', 'href'],
+  ] },
 ];
 
+// Same shape as before ([group, ...selectors]) for anything that still reads it.
+const portfolioCopyFields = portfolioCopyGroups.map(g => [g.name, ...g.fields.filter(f => f[2] !== 'href').map(f => f[0])]);
+
+/** The text of an element as the Painel edits it: <br> -> new line, <em> -> *text*. */
+function readPortfolioCopy(node) {
+  let out = '';
+  for (const child of node.childNodes) {
+    if (child.nodeType === 3) out += child.textContent;
+    else if (child.nodeType !== 1 || child.hasAttribute('data-keep')) continue;
+    else if (child.tagName === 'BR') out += '\n';
+    else if (child.tagName === 'EM') out += '*' + child.textContent + '*';
+    else out += child.textContent;
+  }
+  return out.replace(/[ \t\r\f\v ]+/g, ' ').replace(/ ?\n ?/g, '\n').trim();
+}
+
+function writePortfolioCopy(node, text) {
+  const kept = [...node.children].filter(c => c.hasAttribute('data-keep'));
+  const keptFirst = kept.length && node.firstElementChild === kept[0] && !node.firstChild.textContent.trim();
+  const parts = [];
+  for (const [i, line] of text.split('\n').entries()) {
+    if (i) parts.push(document.createElement('br'));
+    for (const part of line.split(/(\*[^*]+\*)/g)) {
+      if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+        const emphasis = document.createElement('em');
+        emphasis.textContent = part.slice(1, -1);
+        parts.push(emphasis);
+      } else if (part) parts.push(part);
+    }
+  }
+  node.replaceChildren(...(kept.length ? (keptFirst ? [...kept, ' ', ...parts] : [...parts, ' ', ...kept]) : parts));
+}
+
 function applyPortfolioCopy(settings = {}) {
-  for (const [, ...selectors] of portfolioCopyFields) {
-    for (const selector of selectors) {
-      const node = document.querySelector(selector);
-      const entry = settings[selector];
-      if (!node || !entry) continue;
-      if (typeof entry.text === 'string') {
-        node.replaceChildren();
-        for (const [i, line] of entry.text.split('\n').entries()) {
-          if (i) node.append(document.createElement('br'));
-          for (const part of line.split(/(\*[^*]+\*)/g)) {
-            if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
-              const emphasis = document.createElement('em');
-              emphasis.textContent = part.slice(1, -1);
-              node.append(emphasis);
-            } else node.append(part);
-          }
-        }
-      }
+  if (!settings || typeof settings !== 'object') return;
+  for (const [selector, entry] of Object.entries(settings)) {
+    if (!entry || typeof entry !== 'object') continue;
+    let nodes;
+    try { nodes = document.querySelectorAll(selector); } catch { continue; }
+    for (const node of nodes) {
+      if (typeof entry.text === 'string' && entry.text.trim()) writePortfolioCopy(node, entry.text);
+      if (/^#[0-9a-f]{6}$/i.test(entry.color || '')) node.style.color = entry.color;
+      if (/^#[0-9a-f]{6}$/i.test(entry.accent || '')) node.querySelectorAll('em').forEach(em => { em.style.color = entry.accent; });
+      if (typeof entry.href === 'string' && /^https:\/\/[^\s"'<>]+$/.test(entry.href) && node.tagName === 'A') node.href = entry.href;
       if (['left', 'center', 'right'].includes(entry.align)) {
         node.style.textAlign = entry.align;
         if (node.parentElement.matches('.manifesto-inner')) node.style.justifySelf = 'stretch';

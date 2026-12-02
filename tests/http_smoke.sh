@@ -32,6 +32,9 @@ check "invite reuse refused" 404 "$(post -X POST "$BASE?a=invite_accept" -d "{\"
 check "list with session" 200 "$(post -X POST "$BASE?a=list" -d '{}')"
 check "write without CSRF is 403" 403 "$(post -X POST "$BASE?a=toggle" -d '{"id":"onde-a-luz"}')"
 check "write with CSRF" 200 "$(post -X POST "$BASE?a=toggle" -H "X-CSRF-Token: $CSRF" -d '{"id":"onde-a-luz"}')"
+check "page text saved" 200 "$(post -X POST "$BASE?a=copy" -H "X-CSRF-Token: $CSRF" -d '{"key":"#hero-title","text":"Olá\\n*mundo*","color":"#ffffff"}')"
+check "page text is public" '"#ffffff"' "$(curl -s "http://localhost:$PORT/content.php" | php -r 'echo json_encode(json_decode(stream_get_contents(STDIN), true)["pageCopy"]["#hero-title"]["color"]);')"
+check "bad colour refused" 422 "$(post -X POST "$BASE?a=copy" -H "X-CSRF-Token: $CSRF" -d '{"key":"#hero-title","color":"red"}')"
 check "public content reflects change" "false" "$(curl -s "http://localhost:$PORT/content.php" | php -r 'echo json_encode(json_decode(stream_get_contents(STDIN), true)["projects"][0]["visible"]);')"
 
 php -r '$im = imagecreatetruecolor(60, 90); imagejpeg($im, "/tmp/smoke.jpg");'

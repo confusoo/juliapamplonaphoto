@@ -28,7 +28,7 @@ try {
     $boot['error'] = 'O painel não conseguiu arrancar. Tenta de novo daqui a pouco.';
 }
 $bootJson = json_encode($boot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP);
-$v = substr(md5((string)@filemtime(__DIR__ . '/app.js') . (string)@filemtime(__DIR__ . '/app.css')), 0, 8);
+$v = substr(md5((string)@filemtime(__DIR__ . '/app.js') . (string)@filemtime(__DIR__ . '/app.css') . (string)@filemtime(__DIR__ . '/../page-copy.js')), 0, 8);
 ?><!doctype html>
 <html lang="pt-PT">
 <head>
@@ -46,6 +46,7 @@ $v = substr(md5((string)@filemtime(__DIR__ . '/app.js') . (string)@filemtime(__D
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;1,500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/admin/app.css?v=<?= $v ?>">
   <script type="application/json" id="boot"><?= $bootJson ?></script>
+  <script defer src="/page-copy.js?v=<?= $v ?>"></script>
   <script defer src="/admin/app.js?v=<?= $v ?>"></script>
 </head>
 <body>
