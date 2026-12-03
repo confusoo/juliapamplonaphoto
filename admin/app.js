@@ -919,7 +919,52 @@
         h('p', {}, 'Muda qualquer texto do site. Fica guardado na hora — não há botão Guardar.'),
         h('p', {}, 'Para ', h('em', {}, 'itálico'), ', põe as palavras entre *asteriscos*. Enter muda de linha. Deixar em branco volta ao texto original.'),
         h('a', { class: 'btn btn-ghost', href: '/', target: '_blank', rel: 'noopener' }, '↗ Ver o site')),
+      markBox(),
       ...groups);
+  }
+
+  // ---------- the site's symbol (✳): shape and colour, same on every phone ----------
+  const MARK_NAMES = { asterisco: 'Asterisco', asterisco6: 'Asterisco de 6 pontas', brilho: 'Brilho', estrela: 'Estrela', flor: 'Flor',
+    coracao: 'Coração', circulo: 'Círculo', onda: 'Onda', nenhum: 'Nenhum' };
+  function markBox() {
+    const box = h('section', { class: 'mark-box', 'aria-labelledby': 'mark-title' });
+    const mark = () => state.portfolio.mark && !Array.isArray(state.portfolio.mark) ? state.portfolio.mark : {};
+    const setMark = fields => {
+      const next = { ...mark() };
+      for (const [k, v] of Object.entries(fields)) { if (v && !(k === 'shape' && v === 'asterisco')) next[k] = v; else delete next[k]; }
+      if (Object.keys(next).length) state.portfolio.mark = next; else delete state.portfolio.mark;
+      enqueue({ send: () => api('mark', fields) });
+      draw();
+    };
+    function draw() {
+      const cur = mark();
+      const shape = cur.shape || 'asterisco';
+      if (cur.color) box.style.setProperty('--mark-color', cur.color); else box.style.removeProperty('--mark-color');
+      const options = PORTFOLIO_MARKS.map(m => h('button', { type: 'button', class: 'mark-opt', 'aria-pressed': String(m === shape), 'aria-label': MARK_NAMES[m], title: MARK_NAMES[m],
+        onclick: () => { if (m !== shape) setMark({ shape: m }); } },
+        m === 'nenhum' ? h('span', { class: 'mark-none' }, 'Nenhum') : h('i', { class: 'jp-mark', 'data-mark': m })));
+      const value = cur.color || '#d2f16a';
+      const input = h('input', { type: 'color', value, 'aria-label': 'Cor do símbolo' });
+      const dot = h('span', { class: 'dot' });
+      dot.style.background = cur.color || 'conic-gradient(#d2f16a 0 33%, #f18760 0 66%, #718b45 0)';
+      const tag = h('small', {}, cur.color ? cur.color.toUpperCase() : 'original');
+      input.addEventListener('input', () => { dot.style.background = input.value; tag.textContent = input.value.toUpperCase(); box.style.setProperty('--mark-color', input.value); });
+      input.addEventListener('change', () => setMark({ color: input.value.toLowerCase() }));
+      const copy = h('button', { type: 'button', class: 'btn btn-ghost mark-copy', onclick: async () => {
+        try { await navigator.clipboard.writeText('✳'); copy.textContent = 'Copiado ✓'; } catch { copy.textContent = '✳'; }
+        setTimeout(() => { copy.textContent = 'Copiar ✳'; }, 1600);
+      } }, 'Copiar ✳');
+      box.replaceChildren(
+        h('h2', { id: 'mark-title' }, 'Símbolo'),
+        h('p', { class: 'hint' }, 'O pequeno símbolo que aparece nas etiquetas, nos passos e na faixa. Fica igual em iPhone e Android. Para o pôr num texto, escreve ✳ — no site aparece com a forma e a cor escolhidas aqui.'),
+        h('div', { class: 'mark-opts', role: 'group', 'aria-label': 'Forma do símbolo' }, ...options),
+        h('div', { class: 'swatches' },
+          h('label', { class: 'swatch' }, input, dot, h('span', {}, 'Cor do símbolo ', tag)),
+          cur.color ? h('button', { type: 'button', class: 'reset', onclick: () => setMark({ color: '' }) }, 'Cores originais') : null,
+          copy));
+    }
+    draw();
+    return box;
   }
 
   function renderList(flashId = null) {

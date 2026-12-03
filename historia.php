@@ -35,7 +35,7 @@ if ($slug === '') {
             . '<span class="story-card-meta">' . $e($label($st)) . ($st['place'] ? ' / ' . $e($st['place']) : '') . '</span>'
             . '<strong>' . $e($st['title']) . '</strong><span class="story-card-count">' . count($st['resolved']) . ' fotografias</span></a>';
     }
-    $body = '<section class="section-pad stories-head"><p class="eyebrow"><span class="eyebrow-star">✳</span> Margem Sul e Lisboa</p>'
+    $body = '<section class="section-pad stories-head"><p class="eyebrow"><span class="eyebrow-star jp-mark" aria-hidden="true"></span> Margem Sul e Lisboa</p>'
         . '<h1>Histórias<em>.</em></h1><p class="svc-lead">Sessões contadas do princípio ao fim: casamentos, casais, retratos e projetos para restaurantes e marcas.</p>' . $filters . '</section>'
         . ($cards ? '<section class="stories-grid" aria-label="Histórias">' . $cards . '</section>'
                   : '<section class="doc-body section-pad"><p>As primeiras histórias estão a ser preparadas. Entretanto, veja o <a href="/#trabalho">portefólio</a>.</p></section>');
@@ -111,7 +111,7 @@ $body = '<article class="story">'
     . $moreHtml
     . ($story['note'] ? '<blockquote class="story-note section-pad-x"><p>“' . $e($story['note']) . '”</p><cite>Júlia</cite></blockquote>' : '')
     . '</article>'
-    . '<section class="contact svc-cta"><div class="contact-inner"><p class="eyebrow"><span class="eyebrow-star">✳</span> ' . $e($svc['name']) . '</p>'
+    . '<section class="contact svc-cta"><div class="contact-inner"><p class="eyebrow"><span class="eyebrow-star jp-mark" aria-hidden="true"></span> ' . $e($svc['name']) . '</p>'
     . '<h2>Gostou desta <em>história?</em></h2><p class="contact-note">Conte a sua ideia — o pedido já leva esta história como referência.</p>'
     . '<a class="contact-button" href="' . $e($quote) . '">' . $e($cta) . ' <span>↗</span></a>'
     . '<a class="contact-alt" href="' . $e($svc['path']) . '">Ver ' . $e(mb_strtolower($svc['name'])) . ' <span>↗</span></a></div></section>';

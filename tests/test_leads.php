@@ -215,3 +215,26 @@ function sample_story_card(string $id): array {
     require_once __DIR__ . '/../admin/lib/site.php';
     return ['id' => $id, 'title' => 'Extra', 'alt' => 'x', 'category' => 'casais', 'image' => 'photo.php?f=' . str_repeat('b', 32) . '.jpg'];
 }
+
+function test_mark_shape_and_color() {
+    require_once __DIR__ . '/../admin/lib/site.php';
+    eq(store_apply('mark', ['shape' => 'emoji'])['status'], 422);
+    eq(store_apply('mark', ['color' => 'red'])['status'], 422);
+    $r = store_apply('mark', ['shape' => 'flor', 'color' => '#F18760']);
+    eq($r['portfolio']['mark'], ['shape' => 'flor', 'color' => '#f18760']);
+    eq(site_mark_attrs($r['portfolio']), ['data-mark' => 'flor', 'style' => '--mark-color:#f18760']);
+    $r = store_apply('mark', ['shape' => 'asterisco', 'color' => '']);
+    ok(!isset($r['portfolio']['mark']), 'back to the default clears it');
+    eq(site_mark_attrs($r['portfolio']), []);
+}
+
+function test_mark_typed_in_text_becomes_symbol() {
+    require_once __DIR__ . '/../admin/lib/site.php';
+    $doc = new DOMDocument();
+    $doc->loadHTML('<?xml encoding="utf-8"?><p id="x">old</p>');
+    $node = $doc->getElementById('x');
+    site_write_text($doc, $node, "LUZ ✳ AMOR ✳️ FIM");
+    $html = $doc->saveHTML($node);
+    eq(substr_count($html, '<i class="jp-mark" aria-hidden="true"></i>'), 2);
+    ok(!str_contains($html, '✳'), 'no emoji character left');
+}

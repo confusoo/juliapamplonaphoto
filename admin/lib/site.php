@@ -87,6 +87,22 @@ function site_dom(?array $portfolio = null): DOMDocument {
     return $doc;
 }
 
+function site_mark_node(DOMDocument $doc): DOMElement {
+    $i = $doc->createElement('i');
+    $i->setAttribute('class', 'jp-mark');
+    $i->setAttribute('aria-hidden', 'true');
+    return $i;
+}
+
+/** <html> attributes for the symbol chosen in the Painel (see marks.css). */
+function site_mark_attrs(?array $portfolio = null): array {
+    $mark = (array)(($portfolio ?? site_portfolio())['mark'] ?? []);
+    $attrs = [];
+    if (in_array($mark['shape'] ?? '', STORE_MARKS, true) && $mark['shape'] !== 'asterisco') $attrs['data-mark'] = $mark['shape'];
+    if (preg_match(STORE_COLOR_PATTERN, (string)($mark['color'] ?? ''))) $attrs['style'] = '--mark-color:' . $mark['color'];
+    return $attrs;
+}
+
 /** Same rules as page-copy.js: new line -> <br>, *words* -> <em>, [data-keep] children stay. */
 function site_write_text(DOMDocument $doc, DOMElement $node, string $text): void {
     $kept = [];
@@ -103,7 +119,10 @@ function site_write_text(DOMDocument $doc, DOMElement $node, string $text): void
                 $em = $doc->createElement('em');
                 $em->appendChild($doc->createTextNode(substr($part, 1, -1)));
                 $node->appendChild($em);
-            } else $node->appendChild($doc->createTextNode($part));
+            } else foreach (preg_split('/(✳\x{FE0F}?)/u', $part, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY) as $bit) {
+                if (str_starts_with($bit, '✳')) $node->appendChild(site_mark_node($doc));   // ✳ in a text = the site's symbol
+                else $node->appendChild($doc->createTextNode($bit));
+            }
         }
     }
     if ($kept && !$keptFirst) { $node->appendChild($doc->createTextNode(' ')); foreach ($kept as $k) $node->appendChild($k); }
@@ -367,6 +386,7 @@ function site_home_html(): string {
     $doc = site_dom($portfolio);
     $xp = new DOMXPath($doc);
     $set = function (string $query, string $attr, string $value) use ($xp) { foreach ($xp->query($query) as $n) $n->setAttribute($attr, $value); };
+    foreach (site_mark_attrs($portfolio) as $k => $val) $doc->documentElement->setAttribute($k, $val);
     $title = $xp->query('//title')->item(0);
     if ($title) $title->nodeValue = SITE_TITLE;
     $set("//meta[@name='description']", 'content', SITE_DESCRIPTION);

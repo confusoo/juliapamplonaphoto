@@ -10,6 +10,7 @@ const STORE_TRASH_DAYS = 30;
 const STORE_FEATURES = ['hero' => 'heroImage', 'about' => 'aboutImage'];
 const STORE_COPY_MAX_KEYS = 200;
 const STORE_COLOR_PATTERN = '/^#[0-9a-f]{6}$/';
+const STORE_MARKS = ['asterisco', 'asterisco6', 'brilho', 'estrela', 'flor', 'coracao', 'circulo', 'onda', 'nenhum'];   // same list as page-copy.js
 
 /** heroImage -> heroAlt, aboutImage -> aboutAlt (the keys script.js reads). */
 function store_alt_key(string $imageKey): string { return str_replace('Image', 'Alt', $imageKey); }
@@ -111,6 +112,7 @@ function store_mutate(array &$p, string $op, array $args): array {
     if ($op === 'undo_feature') return store_undo_feature($p, (string)($args['which'] ?? ''));
     if ($op === 'copy') return store_set_copy($p, $args);
     if ($op === 'prices') return store_set_prices($p, $args);
+    if ($op === 'mark') return store_set_mark($p, $args);
     if ($op === 'story_save') return store_story_save($p, $args);
     if ($op === 'story_delete') return store_story_delete($p, (string)($args['slug'] ?? ''));
     $id = $args['id'] ?? null;
@@ -276,6 +278,24 @@ function store_set_copy(array &$p, array $args): array {
 
     if ($entry) $copy[$key] = $entry; else unset($copy[$key]);
     if ($copy) $p['pageCopy'] = $copy; else unset($p['pageCopy']);
+    return [200, null];
+}
+
+/** The site's symbol: shape (STORE_MARKS) and colour ('' = each place keeps its own). */
+function store_set_mark(array &$p, array $args): array {
+    $mark = is_array($p['mark'] ?? null) ? $p['mark'] : [];
+    if (array_key_exists('shape', $args)) {
+        $shape = (string)$args['shape'];
+        if (!in_array($shape, STORE_MARKS, true)) return [422, 'invalid shape'];
+        if ($shape === 'asterisco') unset($mark['shape']); else $mark['shape'] = $shape;
+    }
+    if (array_key_exists('color', $args)) {
+        $color = strtolower(trim((string)$args['color']));
+        if ($color === '') unset($mark['color']);
+        elseif (preg_match(STORE_COLOR_PATTERN, $color)) $mark['color'] = $color;
+        else return [422, 'invalid color'];
+    }
+    if ($mark) $p['mark'] = $mark; else unset($p['mark']);
     return [200, null];
 }
 

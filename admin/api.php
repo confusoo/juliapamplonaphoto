@@ -179,7 +179,8 @@ try {
             leads_set_email((string)($input['email'] ?? ''))
                 ? reply(200, leads_payload()) : reply(422, ['error' => 'Este email não parece certo.'] + leads_payload());
         case 'copy':
-            $r = store_apply('copy', $input);
+        case 'mark':
+            $r = store_apply($action, $input);
             reply($r['status'], ['portfolio' => $r['portfolio'], 'error' => $r['error']]);
         case 'set_feature':
         case 'undo_feature':

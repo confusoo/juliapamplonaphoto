@@ -64,6 +64,12 @@ Pré-visualizar localmente: `PAINEL_DATA=/tmp/painel php -S localhost:8000` e ab
 - Formulário: `/pedir-orcamento` (`orcamento.php`). Os pedidos ficam em `painel-data/leads.json` (fora do site público) e aparecem no Painel em **Pedidos**. Para os receber também por email, escreve o endereço em **Pedidos → Email para os pedidos**.
 - Proteção contra spam: campo escondido, tempo mínimo de preenchimento e limite de 5 pedidos por hora por endereço (o endereço IP não é guardado).
 
+## Símbolo
+
+- O pequeno símbolo do site (✳) é desenhado (`marks.css`), não é um carácter: assim fica igual em iPhone e Android, que mostravam ✳ como emoji, cada um à sua maneira.
+- No Painel, **Textos → Símbolo**: escolher a forma (asterisco, brilho, estrela, flor, coração, círculo, onda ou nenhum) e a cor. Sem cor escolhida, cada sítio mantém a sua cor original.
+- Escrever ✳ em qualquer texto do Painel põe lá o símbolo, com a forma e a cor escolhidas.
+
 ## Histórias
 
 - Uma história junta várias fotografias do portefólio numa sessão com link próprio: `/historias/{endereço}` (`historia.php`), com o índice em `/historias`.

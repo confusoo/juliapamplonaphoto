@@ -52,7 +52,7 @@ $aria = fn(string $k) => isset($errors[$k]) ? ' aria-invalid="true" aria-describ
 
 if (isset($_GET['enviado'])) {
     $ref = preg_match('/^JP-[A-Z0-9]{5}$/', (string)$_GET['enviado']) ? (string)$_GET['enviado'] : '';
-    $body = '<section class="doc-body section-pad quote-done"><p class="eyebrow"><span class="eyebrow-star">✳</span> Pedido enviado</p>'
+    $body = '<section class="doc-body section-pad quote-done"><p class="eyebrow"><span class="eyebrow-star jp-mark" aria-hidden="true"></span> Pedido enviado</p>'
         . '<h1>Obrigada! <em>Recebi o seu pedido.</em></h1>'
         . ($ref ? '<p class="quote-ref">Referência do pedido: <strong>' . $e($ref) . '</strong></p>' : '')
         . '<p>A Júlia responde por email. Se for urgente, envie também uma mensagem no Instagram e indique a referência.</p>'
@@ -80,7 +80,7 @@ if (($values['historia'] ?? '') !== '') {
 }
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') stats_hit('/pedir-orcamento');
 
-$body = '<section class="doc-body section-pad quote"><p class="eyebrow"><span class="eyebrow-star">✳</span> Orçamentos</p>'
+$body = '<section class="doc-body section-pad quote"><p class="eyebrow"><span class="eyebrow-star jp-mark" aria-hidden="true"></span> Orçamentos</p>'
     . '<h1>Pedir <em>orçamento.</em></h1>'
     . '<p class="quote-lead">Conte o que precisa — o tipo de sessão, o local e a data — e a Júlia responde por email com uma proposta à medida, sem compromisso.</p>'
     . ($failed ? '<p class="quote-alert" role="alert">' . $e($failed) . '</p>' : '')

@@ -1,0 +1,15 @@
+/* The site's little symbol (✳ by default). It is drawn as a shape, not typed as a
+   character: phones show ✳ as an emoji, in a different style and colour on each
+   system. The Painel (Textos → Símbolo) picks the shape and the colour, set on
+   <html data-mark="…" style="--mark-color:…">. Without a colour each place keeps its own. */
+:root,[data-mark=asterisco]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5v19M2.5 12h19M5.3 5.3l13.4 13.4M18.7 5.3 5.3 18.7' stroke='%23000' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E")}
+[data-mark=asterisco6]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5v19M3.8 7.25l16.4 9.5M20.2 7.25 3.8 16.75' stroke='%23000' stroke-width='2.8' stroke-linecap='round'/%3E%3C/svg%3E")}
+[data-mark=brilho]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1c.9 6.6 3.9 9.8 11 11-7.1 1.2-10.1 4.4-11 11-.9-6.6-3.9-9.8-11-11 7.1-1.2 10.1-4.4 11-11z'/%3E%3C/svg%3E")}
+[data-mark=estrela]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5l3 7 7.5.6-5.7 4.9 1.8 7.4L12 17.5l-6.6 3.9 1.8-7.4L1.5 9.1 9 8.5z' stroke='%23000' stroke-width='1' stroke-linejoin='round'/%3E%3C/svg%3E")}
+[data-mark=flor]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='5.6' r='4'/%3E%3Ccircle cx='17.5' cy='8.8' r='4'/%3E%3Ccircle cx='17.5' cy='15.2' r='4'/%3E%3Ccircle cx='12' cy='18.4' r='4'/%3E%3Ccircle cx='6.5' cy='15.2' r='4'/%3E%3Ccircle cx='6.5' cy='8.8' r='4'/%3E%3C/svg%3E")}
+[data-mark=coracao]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21.5S1.8 15.2 1.8 8.4A5.3 5.3 0 0 1 12 5.6a5.3 5.3 0 0 1 10.2 2.8c0 6.8-10.2 13.1-10.2 13.1z'/%3E%3C/svg%3E")}
+[data-mark=circulo]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='7.5'/%3E%3C/svg%3E")}
+[data-mark=onda]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 12c2.5-4 5-4 7.5 0s5 4 7.5 0 3.5-3 5-2' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E")}
+
+.jp-mark{display:inline-block;width:.9em;height:.9em;vertical-align:-.1em;font-style:normal;background:var(--mark-color,currentColor);-webkit-mask:var(--mark) center/contain no-repeat;mask:var(--mark) center/contain no-repeat}
+[data-mark=nenhum] .jp-mark{display:none}

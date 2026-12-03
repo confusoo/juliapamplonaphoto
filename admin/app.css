@@ -207,3 +207,14 @@ iframe.measure { position: fixed; left: -10000px; top: 0; width: 1280px; height:
 .tile-x { top: 4px; right: 4px; }
 .tile-up { bottom: 4px; left: 4px; font-size: 15px; }
 .pick-own { position: absolute; bottom: 5px; left: 5px; padding: 2px 6px; border-radius: 99px; background: rgba(255,255,255,.9); color: var(--ink); font-size: 10px; font-weight: 600; }
+
+/* Textos → Símbolo */
+.mark-box { margin-bottom: 14px; padding: 16px; border-radius: var(--radius); background: #fff; box-shadow: 0 1px 0 var(--line); display: grid; gap: 12px; }
+.mark-box h2 { margin: 0; font: 500 20px var(--serif); }
+.mark-box .hint { margin: 0; font-size: 13px; color: var(--muted); }
+.mark-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 8px; }
+.mark-opt { display: grid; place-items: center; min-height: 52px; border: 1px solid var(--line); border-radius: 12px; background: var(--ink); color: #d2f16a; font-size: 24px; cursor: pointer; }
+.mark-opt[aria-pressed="true"] { outline: 3px solid var(--orange); outline-offset: 2px; }
+.mark-opt .mark-none { font-size: 12px; color: #f0f3eb; }
+.mark-box .swatches { align-items: center; }
+.mark-copy { min-height: 40px; padding: 6px 14px; font-size: 14px; }

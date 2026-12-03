@@ -45,6 +45,7 @@ $v = substr(md5((string)@filemtime(__DIR__ . '/app.js') . (string)@filemtime(__D
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;1,500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/admin/app.css?v=<?= $v ?>">
+  <link rel="stylesheet" href="/marks.css?v=<?= $v ?>">
   <script type="application/json" id="boot"><?= $bootJson ?></script>
   <script defer src="/page-copy.js?v=<?= $v ?>"></script>
   <script defer src="/admin/app.js?v=<?= $v ?>"></script>

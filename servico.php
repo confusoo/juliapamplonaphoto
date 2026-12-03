@@ -24,7 +24,7 @@ $photos = array_slice(site_photos($portfolio, $s['category']), 0, 9);
 $quote = '/pedir-orcamento?servico=' . rawurlencode($slug);
 
 // ---- body ----
-$body = '<section class="svc-hero section-pad"><p class="eyebrow"><span class="eyebrow-star">✳</span> ' . $e($s['kicker']) . '</p>'
+$body = '<section class="svc-hero section-pad"><p class="eyebrow"><span class="eyebrow-star jp-mark" aria-hidden="true"></span> ' . $e($s['kicker']) . '</p>'
     . '<h1>' . services_em($s['h1']) . '</h1>'
     . '<p class="svc-lead">' . $e($s['lead']) . '</p>'
     . '<div class="svc-actions"><a class="contact-button" href="' . $e($quote) . '">Pedir orçamento <span>↗</span></a>'
@@ -62,7 +62,7 @@ if ($s['packages']) {
 
 if (!empty($s['steps'])) {
     $body .= '<section class="process section-pad"><div class="section-kicker"><span>COMO FUNCIONA</span><span>SIMPLES, DO INÍCIO AO FIM</span></div><div class="steps">';
-    foreach ($s['steps'] as $i => [$t, $d]) $body .= '<article class="step"><span>0' . ($i + 1) . '</span><div><h3>' . $e($t) . '</h3><p>' . $e($d) . '</p></div><i>✳</i></article>';
+    foreach ($s['steps'] as $i => [$t, $d]) $body .= '<article class="step"><span>0' . ($i + 1) . '</span><div><h3>' . $e($t) . '</h3><p>' . $e($d) . '</p></div><i class="jp-mark" aria-hidden="true"></i></article>';
     $body .= '</div></section>';
 }
 
@@ -70,7 +70,7 @@ $body .= layout_faq_html($s['faq']);
 
 $others = '';
 foreach (SITE_SERVICES as $k => $o) if ($k !== $slug) $others .= '<a href="' . $e($o['path']) . '"><strong>' . $e($o['name']) . '</strong><span>' . $e($o['short']) . '</span></a>';
-$body .= '<section class="contact svc-cta"><div class="contact-inner"><p class="eyebrow"><span class="eyebrow-star">✳</span> PRÓXIMO PASSO</p>'
+$body .= '<section class="contact svc-cta"><div class="contact-inner"><p class="eyebrow"><span class="eyebrow-star jp-mark" aria-hidden="true"></span> PRÓXIMO PASSO</p>'
     . '<h2>Vamos falar sobre <em>o seu projeto.</em></h2><p class="contact-note">Conte o que precisa e recebe uma proposta à medida.</p>'
     . '<a class="contact-button" href="' . $e($quote) . '">Pedir orçamento <span>↗</span></a></div></section>'
     . '<section class="section-pad svc-others" aria-label="Outros serviços"><div class="section-kicker"><span>OUTROS SERVIÇOS</span><span>MARGEM SUL · LISBOA</span></div><div class="svc-others-list">' . $others . '</div></section>';

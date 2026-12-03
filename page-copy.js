@@ -2,7 +2,8 @@
 // texts) and the Painel (lists them as fields). The key of each field is its CSS
 // selector, which is also the key saved in portfolio.json -> pageCopy.
 // Each saved entry can hold text, color (whole text), accent (the *italic* words) and href.
-// Elements marked data-keep (arrows ↗, stars ✳) stay when a text is replaced.
+// Elements marked data-keep (arrows ↗, the symbol) stay when a text is replaced.
+// A ✳ typed in a text is drawn as the site's symbol (see marks.css).
 const portfolioCopyGroups = [
   { name: 'Topo e menu', fields: [
     ['.desktop-nav a:nth-child(1), .mobile-menu a:nth-child(1)', 'Menu: 1.º link'],
@@ -94,11 +95,29 @@ function readPortfolioCopy(node) {
   for (const child of node.childNodes) {
     if (child.nodeType === 3) out += child.textContent;
     else if (child.nodeType !== 1 || child.hasAttribute('data-keep')) continue;
+    else if (child.classList.contains('jp-mark')) out += '✳';
     else if (child.tagName === 'BR') out += '\n';
     else if (child.tagName === 'EM') out += '*' + child.textContent + '*';
     else out += child.textContent;
   }
   return out.replace(/[ \t\r\f\v ]+/g, ' ').replace(/ ?\n ?/g, '\n').trim();
+}
+
+function portfolioMark() {
+  const mark = document.createElement('i');
+  mark.className = 'jp-mark';
+  mark.setAttribute('aria-hidden', 'true');
+  return mark;
+}
+
+const PORTFOLIO_MARKS = ['asterisco', 'asterisco6', 'brilho', 'estrela', 'flor', 'coracao', 'circulo', 'onda', 'nenhum'];
+
+/** The symbol chosen in the Painel (shape and colour), on <html>. */
+function applyPortfolioMark(mark = {}, root = document.documentElement) {
+  const shape = PORTFOLIO_MARKS.includes(mark?.shape) ? mark.shape : '';
+  if (shape && shape !== 'asterisco') root.dataset.mark = shape; else delete root.dataset.mark;
+  if (/^#[0-9a-f]{6}$/i.test(mark?.color || '')) root.style.setProperty('--mark-color', mark.color);
+  else root.style.removeProperty('--mark-color');
 }
 
 function writePortfolioCopy(node, text) {
@@ -112,7 +131,10 @@ function writePortfolioCopy(node, text) {
         const emphasis = document.createElement('em');
         emphasis.textContent = part.slice(1, -1);
         parts.push(emphasis);
-      } else if (part) parts.push(part);
+      } else if (part) part.split(/(✳\uFE0F?)/).forEach(bit => {     // ✳ in a text becomes the site's symbol
+        if (bit.startsWith('✳')) parts.push(portfolioMark());
+        else if (bit) parts.push(bit);
+      });
     }
   }
   node.replaceChildren(...(kept.length ? (keptFirst ? [...kept, ' ', ...parts] : [...parts, ' ', ...kept]) : parts));

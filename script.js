@@ -348,6 +348,7 @@
     }
 
     applyPortfolioCopy(data.pageCopy);
+    applyPortfolioMark(data.mark);
     window.siteMotion?.prepareText();
     data.projects = data.projects.filter(project => project.visible !== false && project.gallery !== false);
     const categories = new Map(data.categories.map(category => [category.id, category.label]));

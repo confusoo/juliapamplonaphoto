@@ -36,14 +36,17 @@ function layout_page(array $o): string {
     $head .= '<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">'
         . '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
         . '<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap" rel="stylesheet">'
-        . '<link rel="stylesheet" href="/styles.css?v=' . $v . '">';
+        . '<link rel="stylesheet" href="/styles.css?v=' . $v . '">'
+        . '<link rel="stylesheet" href="/marks.css?v=' . $v . '">';
     $o['scripts'] = array_merge(['/story-transition.js'], $o['scripts'] ?? []);
     foreach ($o['scripts'] ?? [] as $src) $head .= '<script defer src="' . $e($src) . '?v=' . $v . '"></script>';
 
     $services = '';
     foreach (SITE_SERVICES as $s) $services .= '<a href="' . $e($s['path']) . '"' . $cur($s['path']) . '>' . $e($s['name']) . '</a>';
 
-    return "<!doctype html>\n<html lang=\"pt-PT\">\n<head>" . $head . "</head>\n<body class=\"doc\">\n"
+    $mark = '';
+    foreach (site_mark_attrs() as $k => $val) $mark .= ' ' . $k . '="' . $e($val) . '"';
+    return "<!doctype html>\n<html lang=\"pt-PT\"" . $mark . ">\n<head>" . $head . "</head>\n<body class=\"doc\">\n"
         . '<header class="doc-top"><a class="wordmark" href="/" aria-label="Júlia Pamplona, início">j<span>/</span>p<span class="wordmark-dot">.</span></a>'
         . '<nav aria-label="Páginas"><a href="/">Início</a>' . (layout_has_stories() ? '<a href="/historias"' . $cur('/historias') . '>Histórias</a>' : '') . '<a href="/fotografia-restaurantes"' . $cur('/fotografia-restaurantes') . '>Restaurantes</a>'
         . '<a href="/sobre"' . $cur('/sobre') . '>Sobre</a><a href="/contacto"' . $cur('/contacto') . '>Contacto</a>'
