@@ -35,6 +35,14 @@ check "write with CSRF" 200 "$(post -X POST "$BASE?a=toggle" -H "X-CSRF-Token: $
 check "page text saved" 200 "$(post -X POST "$BASE?a=copy" -H "X-CSRF-Token: $CSRF" -d '{"key":"#hero-title","text":"Olá\\n*mundo*","color":"#ffffff"}')"
 check "page text is public" '"#ffffff"' "$(curl -s "http://localhost:$PORT/content.php" | php -r 'echo json_encode(json_decode(stream_get_contents(STDIN), true)["pageCopy"]["#hero-title"]["color"]);')"
 check "bad colour refused" 422 "$(post -X POST "$BASE?a=copy" -H "X-CSRF-Token: $CSRF" -d '{"key":"#hero-title","color":"red"}')"
+check "prices saved" 200 "$(post -X POST "$BASE?a=prices" -H "X-CSRF-Token: $CSRF" -d '{"prices":{"restaurantes-menu":"250"}}')"
+check "price shown on service page" 1 "$(curl -s "http://localhost:$PORT/servico.php?s=restaurantes" | grep -c '250 €')"
+check "leads list needs CSRF" 403 "$(post -X POST "$BASE?a=leads" -d '{}')"
+check "leads list" 200 "$(post -X POST "$BASE?a=leads" -H "X-CSRF-Token: $CSRF" -d '{}')"
+check "leads email refused when invalid" 422 "$(post -X POST "$BASE?a=leads_email" -H "X-CSRF-Token: $CSRF" -d '{"email":"nope"}')"
+check "leads email saved" 200 "$(post -X POST "$BASE?a=leads_email" -H "X-CSRF-Token: $CSRF" -d '{"email":"julia@example.pt"}')"
+check "leads email not public" 0 "$(curl -s "http://localhost:$PORT/content.php" | grep -c 'julia@example.pt')"
+check "quote form renders" 200 "$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:$PORT/orcamento.php")"
 check "public content reflects change" "false" "$(curl -s "http://localhost:$PORT/content.php" | php -r 'echo json_encode(json_decode(stream_get_contents(STDIN), true)["projects"][0]["visible"]);')"
 
 php -r '$im = imagecreatetruecolor(60, 90); imagejpeg($im, "/tmp/smoke.jpg");'

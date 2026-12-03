@@ -433,13 +433,20 @@
   let listEl;
   function renderMain() {
     document.title = 'Painel — Júlia Pamplona';
-    const tab = sessionStorage.getItem('painel:tab') === 'textos' ? 'textos' : 'fotos';
+    const tab = ['textos', 'pedidos'].includes(sessionStorage.getItem('painel:tab')) ? sessionStorage.getItem('painel:tab') : 'fotos';
     const tabs = h('nav', { class: 'tabs', 'aria-label': 'Secções do painel' },
-      ...[['fotos', 'Fotografias'], ['textos', 'Textos e cores']].map(([id, label]) =>
+      ...[['fotos', 'Fotografias'], ['pedidos', 'Pedidos'], ['textos', 'Textos']].map(([id, label]) =>
         h('button', { type: 'button', 'aria-pressed': String(tab === id), onclick: () => { sessionStorage.setItem('painel:tab', id); renderMain(); } }, label)));
     const header = h('header', { class: 'top' },
       h('div', { class: 'title' }, brand(), h('strong', {}, 'Painel')),
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Menu', onclick: openMenu }, '⋯'));
+    if (tab === 'pedidos') {
+      listEl = null;
+      const leadsEl = h('main', { class: 'list texts leads' }, h('p', { class: 'empty' }, 'A carregar os pedidos…'));
+      app.replaceChildren(header, tabs, leadsEl);
+      renderLeads(leadsEl);
+      return;
+    }
     if (tab === 'textos') {
       listEl = null;
       const textsEl = h('main', { class: 'list texts' }, h('p', { class: 'empty' }, 'A carregar os textos do site…'));
@@ -454,6 +461,91 @@
         h('label', { class: 'add' }, picker, '＋ Adicionar fotos'),
         listEl));
     renderList();
+  }
+
+  // ---------- quote requests and prices ----------
+  async function renderLeads(root) {
+    let data;
+    try { data = await api('leads'); }
+    catch { root.replaceChildren(h('p', { class: 'empty' }, 'Não foi possível carregar os pedidos. Verifica a ligação e tenta de novo.')); return; }
+    if (!root.isConnected) return;
+
+    const when = iso => {
+      const d = new Date(iso);
+      return isNaN(d) ? '' : d.toLocaleString('pt-PT', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    };
+    const save = async (action, body, ok) => {
+      try { data = await api(action, body); status(ok); draw(); }
+      catch (ex) { if (ex.data?.leads) data = ex.data; status(ex.data?.error || 'Não foi possível guardar.', 'err', { ms: 4000 }); draw(); }
+    };
+
+    const leadCard = lead => {
+      const select = h('select', { 'aria-label': 'Estado do pedido', onchange: e => save('lead_status', { id: lead.id, status: e.target.value }, 'Estado atualizado') },
+        ...Object.entries(data.statuses).map(([id, label]) => h('option', { value: id, selected: lead.status === id }, label)));
+      const pkg = (data.packages.find(p => p.id === lead.package) || {}).name;
+      const facts = [
+        ['Telefone', lead.phone && h('a', { href: `tel:${lead.phone.replace(/[^0-9+]/g, '')}` }, lead.phone)],
+        ['Pacote', pkg], ['Negócio', lead.business], ['Local', lead.place], ['Data', lead.date], ['Pratos', lead.dishes],
+      ].filter(([, v]) => v);
+      const subject = encodeURIComponent(`O seu pedido de orçamento — ${data.services[lead.service] || 'Fotografia'}`);
+      return h('details', { class: `tgroup lead ${lead.status === 'novo' ? 'is-new' : ''}` },
+        h('summary', {},
+          h('span', { class: 'lead-head' }, h('span', {}, lead.name), h('small', {}, `${data.services[lead.service] || lead.service} · ${when(lead.created)}`)),
+          h('span', { class: `tag ${lead.status === 'novo' ? 'feat' : ''}` }, data.statuses[lead.status] || lead.status)),
+        h('div', { class: 'tf' },
+          h('p', { class: 'lead-msg' }, lead.message),
+          facts.length ? h('dl', { class: 'lead-facts' }, ...facts.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])) : null,
+          h('div', { class: 'lead-actions' },
+            h('a', { class: 'btn btn-lime', href: `mailto:${lead.email}?subject=${subject}` }, '✉ Responder'),
+            h('label', { class: 'lead-status' }, h('span', {}, 'Estado'), select)),
+          h('p', { class: 'hint' }, lead.email),
+          h('button', { type: 'button', class: 'reset', onclick: () => {
+            if (confirm(`Apagar o pedido de ${lead.name}? Não dá para desfazer.`)) save('lead_delete', { id: lead.id }, 'Pedido apagado');
+          } }, 'Apagar pedido')));
+    };
+
+    const emailBox = () => {
+      const input = h('input', { type: 'email', inputmode: 'email', autocomplete: 'email', value: data.leadsEmail, placeholder: 'o.teu@email.com' });
+      const commit = () => { if (input.value.trim() !== data.leadsEmail) save('leads_email', { email: input.value.trim() }, input.value.trim() ? 'Email guardado' : 'Email removido'); };
+      input.addEventListener('change', commit);
+      input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
+      return h('div', { class: 'tf' },
+        h('div', { class: 'tf-head' }, h('span', {}, 'Avisar-me por email de cada pedido novo')),
+        input,
+        h('p', { class: 'hint' }, data.leadsEmail ? 'Cada pedido chega também a este email. Responder ao email responde ao cliente.' : 'Sem email, os pedidos ficam só aqui no Painel.'));
+    };
+
+    const pricesBox = () => {
+      const prices = state.portfolio.prices || {};
+      let service = '';
+      const rows = [];
+      for (const pk of data.packages) {
+        if (pk.service !== service) { service = pk.service; rows.push(h('p', { class: 'price-group' }, service)); }
+        const input = h('input', { type: 'number', inputmode: 'numeric', min: '1', step: '1', value: prices[pk.id] || '', placeholder: 'sob orçamento', 'aria-label': `Preço a partir de: ${pk.name}` });
+        input.addEventListener('change', async () => {
+          const v = input.value.trim();
+          if (v && !(Number.isInteger(+v) && +v > 0)) { status('Escreve só o número, em euros.', 'err', { ms: 3000 }); return; }
+          try { const r = await api('prices', { prices: { [pk.id]: v } }); state.portfolio = r.portfolio; status('Preço guardado'); }
+          catch (ex) { status(ex.data?.error === 'invalid price' ? 'Esse preço não é válido.' : 'Não foi possível guardar.', 'err', { ms: 4000 }); }
+        });
+        rows.push(h('label', { class: 'price-row' }, h('span', {}, pk.name), h('span', { class: 'price-in' }, 'a partir de', input, '€')));
+      }
+      return h('details', { class: 'tgroup' },
+        h('summary', {}, h('span', {}, 'Preços dos pacotes')),
+        h('div', { class: 'tf' }, h('p', { class: 'hint' }, 'Aparece no site como “A partir de … €”. Em branco mostra “Preço sob orçamento”.'), ...rows));
+    };
+
+    function draw() {
+      const fresh = data.leads.filter(l => l.status === 'novo').length;
+      root.replaceChildren(
+        h('div', { class: 'tips' },
+          h('p', {}, data.leads.length ? `${data.leads.length} pedido${data.leads.length > 1 ? 's' : ''}${fresh ? ` · ${fresh} novo${fresh > 1 ? 's' : ''}` : ''}` : 'Ainda não há pedidos. Chegam aqui pelo formulário do site.'),
+          h('a', { class: 'btn btn-ghost', href: '/pedir-orcamento', target: '_blank', rel: 'noopener' }, '↗ Ver o formulário')),
+        ...data.leads.map(leadCard),
+        h('details', { class: 'tgroup' }, h('summary', {}, h('span', {}, 'Email para os pedidos')), emailBox()),
+        pricesBox());
+    }
+    draw();
   }
 
   // ---------- page texts and colours ----------

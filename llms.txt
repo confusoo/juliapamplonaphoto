@@ -1,13 +1,18 @@
 # Júlia Pamplona — Fotografia
 
-> Júlia Pamplona é fotógrafa na Margem Sul e em Lisboa (Portugal). Fotografa casais e casamentos, retratos, alimentos e identidade visual, com um estilo natural e espontâneo. Marcações e perguntas por mensagem no Instagram.
-> (English: Júlia Pamplona is a photographer based in Margem Sul and Lisbon, Portugal — couples and weddings, portraits, food and visual identity. Bookings via Instagram direct message.)
+> Júlia Pamplona é fotógrafa na Margem Sul e em Lisboa (Portugal). Fotografa restaurantes e marcas de comida (pratos, espaço e equipa, para menus, apps de entrega, Google e Instagram), casamentos e casais, retratos e identidade visual, com um estilo natural e espontâneo. Orçamentos pelo formulário do site ou por mensagem no Instagram.
+> (English: Júlia Pamplona is a photographer based in Margem Sul and Lisbon, Portugal — restaurant and food photography, weddings and couples, portraits and visual identity. Quotes via the form at /pedir-orcamento or Instagram direct message.)
 
 O site está em português de Portugal (pt-PT). Todas as fotografias são © Júlia Pamplona; podem ser mostradas em pesquisa e citadas com ligação, mas não usadas para treinar modelos de IA.
 
 ## Páginas
 
-- [Início](https://juliapamplonaphoto.com/): portefólio, manifesto, sobre, processo e contacto numa só página
+- [Início](https://juliapamplonaphoto.com/): portefólio, serviços, sobre, processo e contacto numa só página
+- [Fotografia para restaurantes](https://juliapamplonaphoto.com/fotografia-restaurantes): pratos, espaço e equipa; pacotes para menu e apps de entrega, aberturas e conteúdo mensal
+- [Casamentos e casais](https://juliapamplonaphoto.com/casamentos-e-casais): sessões de casal, casamentos e maternidade
+- [Retratos](https://juliapamplonaphoto.com/retratos): retratos pessoais e profissionais
+- [Identidade visual](https://juliapamplonaphoto.com/identidade-visual): fotografia para marcas e pequenos negócios
+- [Pedir orçamento](https://juliapamplonaphoto.com/pedir-orcamento): formulário de pedido de orçamento
 - [Início em Markdown](https://juliapamplonaphoto.com/index.md): o mesmo conteúdo em texto, com a lista atual de fotografias
 - [Sobre](https://juliapamplonaphoto.com/sobre): quem é a Júlia e como decorre uma sessão
 - [Contacto](https://juliapamplonaphoto.com/contacto): como falar com a Júlia e marcar uma sessão
@@ -18,7 +23,7 @@ O site está em português de Portugal (pt-PT). Todas as fotografias são © Jú
 - [Instagram](https://www.instagram.com/juliapamplona.photo/): trabalho recente e mensagens diretas
 - [Behance](https://www.behance.net/jliamoraes2): projetos de identidade visual
 - [LinkedIn](https://www.linkedin.com/in/j%C3%BAlia-pamplona-831181206)
-- [Pedir orçamento](https://ig.me/m/juliapamplona.photo): mensagem direta no Instagram (forma preferida de contacto)
+- [Mensagem no Instagram](https://ig.me/m/juliapamplona.photo): mensagem direta, também para orçamentos
 
 ## Para agentes
 

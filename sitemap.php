@@ -9,8 +9,13 @@ $data = @filemtime(store_dir() . '/portfolio.json') ?: time();
 $home = date('Y-m-d', max($data, (int)@filemtime(__DIR__ . '/index.html')));
 $pages = [
     ['/', $home, 'weekly', '1.0'],
+    ['/fotografia-restaurantes', $home, 'weekly', '0.9'],
+    ['/casamentos-e-casais', $home, 'monthly', '0.8'],
+    ['/retratos', $home, 'monthly', '0.8'],
+    ['/identidade-visual', $home, 'monthly', '0.8'],
     ['/sobre', $home, 'monthly', '0.8'],
     ['/contacto', $home, 'monthly', '0.8'],
+    ['/pedir-orcamento', $home, 'monthly', '0.7'],
     ['/termos', date('Y-m-d', (int)@filemtime(__DIR__ . '/termos.html') ?: time()), 'yearly', '0.3'],
 ];
 echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";

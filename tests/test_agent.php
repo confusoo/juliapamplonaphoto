@@ -11,6 +11,7 @@ function test_css_to_xpath_covers_page_copy_selectors() {
     $selectors = $m[1];
     ok(count($selectors) > 40, 'read the field list from page-copy.js');
     $selectors[] = '.step:nth-child(2) h3';   // built in a loop in page-copy.js
+    $selectors[] = '.service-card:nth-child(2) h3';
     foreach ($selectors as $sel) {
         $q = site_css_to_xpath($sel);
         ok($q !== null, "converts $sel");

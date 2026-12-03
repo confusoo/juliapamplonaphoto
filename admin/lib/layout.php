@@ -1,0 +1,75 @@
+<?php
+// Shared head, top bar and footer of the standalone pages (sobre, contacto, serviços, orçamento).
+require_once __DIR__ . '/services.php';
+
+function layout_e($s): string { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
+
+/**
+ * $o: title, description, path, body (HTML), ld (array|null), current (path), noindex (bool),
+ *     image (absolute URL, for og:image), scripts (list of /paths)
+ */
+function layout_page(array $o): string {
+    $e = 'layout_e';
+    $url = SITE_URL . ($o['path'] ?? '/');
+    $current = $o['current'] ?? ($o['path'] ?? '');
+    $v = substr(md5((string)@filemtime(dirname(__DIR__, 2) . '/styles.css')), 0, 8);
+    $cur = fn(string $path) => $current === $path ? ' aria-current="page"' : '';
+    $head = '<meta charset="utf-8">'
+        . '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        . '<meta name="theme-color" content="#101c1b">'
+        . '<title>' . $e($o['title']) . '</title>';
+    if (!empty($o['noindex'])) {
+        $head .= '<meta name="robots" content="noindex">';
+    } else {
+        $head .= '<meta name="description" content="' . $e($o['description'] ?? '') . '">'
+            . '<link rel="canonical" href="' . $e($url) . '">'
+            . '<meta property="og:title" content="' . $e($o['title']) . '">'
+            . '<meta property="og:description" content="' . $e($o['description'] ?? '') . '">'
+            . '<meta property="og:url" content="' . $e($url) . '">'
+            . '<meta property="og:type" content="website">'
+            . '<meta property="og:locale" content="pt_PT">'
+            . '<meta property="og:site_name" content="' . $e(SITE_NAME) . '">'
+            . (!empty($o['image']) ? '<meta property="og:image" content="' . $e($o['image']) . '"><meta name="twitter:card" content="summary_large_image">' : '')
+            . '<meta name="robots" content="index, follow, max-image-preview:large">';
+        if (!empty($o['ld'])) $head .= '<script type="application/ld+json">' . site_json($o['ld']) . '</script>';
+    }
+    $head .= '<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">'
+        . '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+        . '<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap" rel="stylesheet">'
+        . '<link rel="stylesheet" href="/styles.css?v=' . $v . '">';
+    foreach ($o['scripts'] ?? [] as $src) $head .= '<script defer src="' . $e($src) . '?v=' . $v . '"></script>';
+
+    $services = '';
+    foreach (SITE_SERVICES as $s) $services .= '<a href="' . $e($s['path']) . '"' . $cur($s['path']) . '>' . $e($s['name']) . '</a>';
+
+    return "<!doctype html>\n<html lang=\"pt-PT\">\n<head>" . $head . "</head>\n<body class=\"doc\">\n"
+        . '<header class="doc-top"><a class="wordmark" href="/" aria-label="Júlia Pamplona, início">j<span>/</span>p<span class="wordmark-dot">.</span></a>'
+        . '<nav aria-label="Páginas"><a href="/">Início</a><a href="/fotografia-restaurantes"' . $cur('/fotografia-restaurantes') . '>Restaurantes</a>'
+        . '<a href="/sobre"' . $cur('/sobre') . '>Sobre</a><a href="/contacto"' . $cur('/contacto') . '>Contacto</a>'
+        . '<a class="doc-cta" href="/pedir-orcamento"' . $cur('/pedir-orcamento') . '>Pedir orçamento</a></nav></header>' . "\n"
+        . "<main>\n" . $o['body'] . "\n</main>\n"
+        . '<footer class="footer"><a class="wordmark" href="/">j<span>/</span>p<span class="wordmark-dot">.</span></a>'
+        . '<span>Fotografia para sentir, hoje e daqui a muito tempo.</span>'
+        . '<div><a href="' . $e(SITE_INSTAGRAM) . '" target="_blank" rel="noreferrer me">Instagram ↗</a><a href="' . $e(SITE_BEHANCE) . '" target="_blank" rel="noreferrer me">Behance ↗</a><a href="' . $e(SITE_LINKEDIN) . '" target="_blank" rel="noreferrer me">LinkedIn ↗</a></div>'
+        . '<nav class="footer-links footer-services" aria-label="Serviços">' . $services . '</nav>'
+        . '<nav class="footer-links" aria-label="Informação"><a href="/sobre"' . $cur('/sobre') . '>Sobre</a><a href="/contacto"' . $cur('/contacto') . '>Contacto</a><a href="/pedir-orcamento"' . $cur('/pedir-orcamento') . '>Pedir orçamento</a><a href="/termos">Termos e privacidade</a></nav>'
+        . '<small>© ' . date('Y') . ' Júlia Pamplona</small></footer>'
+        . "\n</body>\n</html>\n";
+}
+
+function layout_breadcrumb(string $name, string $url): array {
+    return ['@type' => 'BreadcrumbList', 'itemListElement' => [
+        ['@type' => 'ListItem', 'position' => 1, 'name' => 'Início', 'item' => SITE_URL . '/'],
+        ['@type' => 'ListItem', 'position' => 2, 'name' => $name, 'item' => $url],
+    ]];
+}
+
+function layout_faq_ld(string $id, array $faq): array {
+    return ['@type' => 'FAQPage', '@id' => $id, 'mainEntity' => array_map(fn($qa) => ['@type' => 'Question', 'name' => $qa[0], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $qa[1]]], $faq)];
+}
+
+function layout_faq_html(array $faq, string $title = 'Perguntas frequentes'): string {
+    $html = '<section class="doc-body section-pad faq" id="perguntas"><h2>' . layout_e($title) . '</h2>';
+    foreach ($faq as [$q, $a]) $html .= '<details><summary><h3>' . layout_e($q) . '</h3></summary><p>' . layout_e($a) . '</p></details>';
+    return $html . '</section>';
+}

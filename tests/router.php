@@ -6,6 +6,9 @@ $wantsMd = stripos($_SERVER['HTTP_ACCEPT'] ?? '', 'text/markdown') !== false;
 if (($path === '/' || $path === '/index.html') && $wantsMd || $path === '/index.md') { require $root . '/markdown.php'; return true; }
 if (preg_match('#^/(sobre|contacto)/?$#', $path, $m)) { $_GET['p'] = $m[1]; require $root . '/pagina.php'; return true; }
 if (preg_match('#^/termos/?$#', $path)) { header('Content-Type: text/html; charset=utf-8'); readfile($root . '/termos.html'); return true; }
+$svc = ['/fotografia-restaurantes' => 'restaurantes', '/casamentos-e-casais' => 'casais', '/retratos' => 'retratos', '/identidade-visual' => 'visual'];
+if (isset($svc[rtrim($path, '/')])) { $_GET['s'] = $svc[rtrim($path, '/')]; require $root . '/servico.php'; return true; }
+if (preg_match('#^/pedir-orcamento/?$#', $path)) { require $root . '/orcamento.php'; return true; }
 if (preg_match('#^/mcp/?$#', $path)) { require $root . '/mcp.php'; return true; }
 if ($path === '/sitemap.xml') { require $root . '/sitemap.php'; return true; }
 if ($path === '/' || $path === '/index.php') { require $root . '/index.php'; return true; }

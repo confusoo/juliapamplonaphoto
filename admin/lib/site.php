@@ -159,15 +159,18 @@ function site_info(?DOMDocument $doc = null): array {
         'areaServed' => ['Margem Sul', 'Lisboa', 'Portugal'],
         'language' => 'pt-PT',
         'contact' => [
-            'preferred' => 'Mensagem direta no Instagram (pedidos de orçamento e marcações)',
+            'preferred' => 'Formulário de orçamento no site ou mensagem direta no Instagram',
+            'quoteForm' => SITE_URL . '/pedir-orcamento',
             'instagram' => $insta ? $insta->getAttribute('href') : SITE_INSTAGRAM,
             'directMessage' => SITE_DM,
             'behance' => SITE_BEHANCE,
             'page' => SITE_URL . '/contacto',
         ],
         'profiles' => [$insta ? $insta->getAttribute('href') : SITE_INSTAGRAM, SITE_BEHANCE, SITE_LINKEDIN],
+        'servicePages' => site_service_pages(),
+        'quoteForm' => SITE_URL . '/pedir-orcamento',
         'pages' => [
-            'home' => SITE_URL . '/', 'about' => SITE_URL . '/sobre', 'contact' => SITE_URL . '/contacto',
+            'home' => SITE_URL . '/', 'about' => SITE_URL . '/sobre', 'contact' => SITE_URL . '/contacto', 'quote' => SITE_URL . '/pedir-orcamento',
             'terms' => SITE_URL . '/termos', 'markdown' => SITE_URL . '/index.md', 'llms' => SITE_URL . '/llms.txt',
         ],
         'photoCount' => count(site_photos($portfolio)),
@@ -279,6 +282,14 @@ function site_md_tidy(array $lines): string {
 
 // ---------- SEO: FAQ, JSON-LD, server-rendered home page ----------
 /** Questions people (and AI answers) ask, answered only with what the site and profiles say. */
+/** name => URL of each service page. */
+function site_service_pages(): array {
+    require_once __DIR__ . '/services.php';
+    $out = [];
+    foreach (SITE_SERVICES as $svc) $out[$svc['name']] = SITE_URL . $svc['path'];
+    return $out;
+}
+
 function site_faq(?DOMDocument $doc = null): array {
     $doc ??= site_dom();
     $xp = new DOMXPath($doc);
@@ -295,7 +306,7 @@ function site_faq(?DOMDocument $doc = null): array {
          'Fotografia de ' . mb_strtolower(implode(', ', array_slice($services, 0, -1)) . ' e ' . end($services)) . ' — incluindo sessões de casal, casamentos, maternidade e retratos, sempre com um olhar natural e espontâneo.'],
         ['Onde fotografa?', 'Na Margem Sul e em Lisboa, Portugal.'],
         ['Como peço um orçamento ou marco uma sessão?',
-         'Envie uma mensagem direta no Instagram para @juliapamplona.photo (' . SITE_DM . '). Conte a ideia, a data e o local, e a Júlia responde com o orçamento.'],
+         'Preencha o formulário em ' . SITE_URL . '/pedir-orcamento ou envie uma mensagem direta no Instagram para @juliapamplona.photo (' . SITE_DM . '). Conte a ideia, a data e o local, e a Júlia responde com o orçamento.'],
         ['Como decorre uma sessão fotográfica?', $steps ? implode('. ', $steps) . '.' : 'Começa numa conversa sobre a ideia, depois escolhe-se o lugar e a luz, e no dia a Júlia guia quando é preciso.'],
         ['Onde posso ver mais trabalho da Júlia?', 'No Instagram (@juliapamplona.photo) e no Behance (behance.net/jliamoraes2).'],
     ];
@@ -316,8 +327,12 @@ function site_jsonld(?array $portfolio = null): array {
             'copyrightHolder' => ['@id' => "$B/#julia"], 'license' => "$B/termos", 'acquireLicensePage' => "$B/contacto",
         ];
     }
-    $services = array_map(fn($label) => ['@type' => 'Offer', 'itemOffered' => ['@type' => 'Service', 'name' => "Fotografia — $label", 'areaServed' => ['Margem Sul', 'Lisboa']]],
-        array_column($portfolio['categories'] ?? [], 'label'));
+    require_once __DIR__ . '/services.php';
+    $services = [];
+    foreach (SITE_SERVICES as $slug => $svc) {
+        $services[] = ['@type' => 'Offer', 'url' => $B . $svc['path'], 'itemOffered' => ['@type' => 'Service', '@id' => $B . $svc['path'] . '#servico', 'name' => $svc['name'],
+            'description' => $svc['description'], 'url' => $B . $svc['path'], 'areaServed' => ['Margem Sul', 'Lisboa']]];
+    }
     return ['@context' => 'https://schema.org', '@graph' => [
         ['@type' => 'ProfessionalService', '@id' => "$B/#business", 'name' => 'Júlia Pamplona Fotografia', 'alternateName' => ['Júlia Pamplona - Fotografia', 'juliapamplona.photo'],
          'description' => SITE_DESCRIPTION, 'slogan' => 'Fotografia com sentimento', 'url' => "$B/", 'logo' => "$B/assets/favicon.svg", 'image' => $hero,
@@ -325,12 +340,13 @@ function site_jsonld(?array $portfolio = null): array {
          'address' => ['@type' => 'PostalAddress', 'addressLocality' => 'Lisboa', 'addressCountry' => 'PT'],
          'areaServed' => [['@type' => 'Place', 'name' => 'Margem Sul'], ['@type' => 'City', 'name' => 'Lisboa'], ['@type' => 'Country', 'name' => 'Portugal']],
          'knowsLanguage' => 'pt', 'priceRange' => 'Sob orçamento',
-         'contactPoint' => ['@type' => 'ContactPoint', 'contactType' => 'Orçamentos e marcações', 'url' => SITE_DM, 'availableLanguage' => ['Portuguese']],
+         'contactPoint' => ['@type' => 'ContactPoint', 'contactType' => 'Orçamentos e marcações', 'url' => "$B/pedir-orcamento", 'availableLanguage' => ['Portuguese']],
+         'potentialAction' => ['@type' => 'CommunicateAction', 'name' => 'Pedir orçamento', 'target' => "$B/pedir-orcamento"],
          'sameAs' => $profiles,
          'hasOfferCatalog' => ['@type' => 'OfferCatalog', 'name' => 'Sessões fotográficas', 'itemListElement' => $services]],
         ['@type' => 'Person', '@id' => "$B/#julia", 'name' => 'Júlia Pamplona', 'jobTitle' => 'Fotógrafa', 'worksFor' => ['@id' => "$B/#business"],
          'url' => "$B/sobre", 'sameAs' => $profiles,
-         'knowsAbout' => ['Fotografia de casamento', 'Fotografia de casal', 'Retrato', 'Fotografia de alimentos', 'Identidade visual']],
+         'knowsAbout' => ['Fotografia de restaurantes', 'Fotografia de comida', 'Fotografia de casamento', 'Fotografia de casal', 'Retrato', 'Identidade visual']],
         ['@type' => 'WebSite', '@id' => "$B/#website", 'url' => "$B/", 'name' => 'Júlia Pamplona — Fotografia', 'inLanguage' => 'pt-PT', 'publisher' => ['@id' => "$B/#business"]],
         ['@type' => 'WebPage', '@id' => "$B/#webpage", 'url' => "$B/", 'name' => SITE_TITLE, 'description' => SITE_DESCRIPTION, 'inLanguage' => 'pt-PT',
          'isPartOf' => ['@id' => "$B/#website"], 'about' => ['@id' => "$B/#business"], 'primaryImageOfPage' => ['@type' => 'ImageObject', 'url' => $hero],

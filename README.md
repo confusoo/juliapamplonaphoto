@@ -56,3 +56,10 @@ python3 tests/e2e_phone.py   # telemóvel 390×844 com Playwright (CHROME=/camin
 ```
 
 Pré-visualizar localmente: `PAINEL_DATA=/tmp/painel php -S localhost:8000` e abre `http://localhost:8000`.
+
+## Serviços e pedidos de orçamento
+
+- Páginas de serviço: `/fotografia-restaurantes`, `/casamentos-e-casais`, `/retratos`, `/identidade-visual` (`servico.php`). Textos, pacotes e perguntas estão em `admin/lib/services.php`; as fotografias vêm da categoria correspondente do portefólio.
+- Preços "a partir de": no Painel, separador **Pedidos → Preços dos pacotes**. Em branco aparece "Preço sob orçamento".
+- Formulário: `/pedir-orcamento` (`orcamento.php`). Os pedidos ficam em `painel-data/leads.json` (fora do site público) e aparecem no Painel em **Pedidos**. Para os receber também por email, escreve o endereço em **Pedidos → Email para os pedidos**.
+- Proteção contra spam: campo escondido, tempo mínimo de preenchimento e limite de 5 pedidos por hora por endereço (o endereço IP não é guardado).

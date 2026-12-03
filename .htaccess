@@ -19,6 +19,11 @@ DirectoryIndex index.php index.html
   RewriteRule ^sobre/?$ pagina.php?p=sobre [L,QSA]
   RewriteRule ^contacto/?$ pagina.php?p=contacto [L,QSA]
   RewriteRule ^termos/?$ termos.html [L]
+  RewriteRule ^fotografia-restaurantes/?$ servico.php?s=restaurantes [L,QSA]
+  RewriteRule ^casamentos-e-casais/?$ servico.php?s=casais [L,QSA]
+  RewriteRule ^retratos/?$ servico.php?s=retratos [L,QSA]
+  RewriteRule ^identidade-visual/?$ servico.php?s=visual [L,QSA]
+  RewriteRule ^pedir-orcamento/?$ orcamento.php [L,QSA]
   RewriteRule ^mcp/?$ mcp.php [L,QSA]
 </IfModule>
 

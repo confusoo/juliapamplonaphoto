@@ -8,6 +8,7 @@ const portfolioCopyGroups = [
     ['.desktop-nav a:nth-child(1), .mobile-menu a:nth-child(1)', 'Menu: 1.º link'],
     ['.desktop-nav a:nth-child(2), .mobile-menu a:nth-child(2)', 'Menu: 2.º link'],
     ['.desktop-nav a:nth-child(3), .mobile-menu a:nth-child(3)', 'Menu: 3.º link'],
+    ['.desktop-nav a:nth-child(4), .mobile-menu a:nth-child(4)', 'Menu: 4.º link'],
     ['.nav-cta', 'Botão do topo'],
     ['.mobile-menu small', 'Rodapé do menu (telemóvel)'],
   ] },
@@ -31,6 +32,16 @@ const portfolioCopyGroups = [
     ['.manifesto-inner p', 'Frase grande'],
     ['.manifesto-sub', 'Frase pequena'],
     ['.marquee-track span', 'Faixa em movimento'],
+  ] },
+  { name: 'Serviços', fields: [
+    ['.services .section-kicker span:first-child', 'Etiqueta da secção (esquerda)'],
+    ['.services .section-kicker span:last-child', 'Etiqueta da secção (direita)'],
+    ['.services-head h2', 'Título'],
+    ['.services-head p', 'Texto'],
+    ...[1, 2, 3, 4].flatMap(n => [
+      ['.service-card:nth-child(' + n + ') h3', 'Serviço ' + n + ': título'],
+      ['.service-card:nth-child(' + n + ') p', 'Serviço ' + n + ': texto'],
+    ]),
   ] },
   { name: 'Sobre', fields: [
     ['.about .section-kicker span:first-child', 'Etiqueta da secção (esquerda)'],
@@ -56,6 +67,7 @@ const portfolioCopyGroups = [
     ['.contact-inner h2', 'Título'],
     ['.contact-note', 'Texto'],
     ['.contact-button', 'Botão'],
+    ['.contact-alt', 'Link do formulário'],
     ['.contact-side', 'Texto vertical (computador)'],
   ] },
   { name: 'Rodapé', fields: [

@@ -2,6 +2,8 @@
 // JSON API for the Painel. POST /admin/api.php?a=<action>
 require_once __DIR__ . '/lib/auth.php';
 require_once __DIR__ . '/lib/upload.php';
+require_once __DIR__ . '/lib/leads.php';
+require_once __DIR__ . '/lib/services.php';
 
 header('Cache-Control: no-store, private');
 header('X-LiteSpeed-Cache-Control: no-cache');
@@ -31,6 +33,19 @@ function session_payload(string $user): array {
         'portfolio' => store_read(),
         'imaging' => images_engine(),
         'maxUploadMb' => (int)(UPLOAD_MAX_BYTES / 1048576),
+    ];
+}
+
+function leads_payload(): array {
+    $services = array_map(fn($s) => $s['name'], SITE_SERVICES) + ['outro' => 'Outro'];
+    $packages = [];
+    foreach (SITE_SERVICES as $slug => $s) foreach ($s['packages'] as $pk) $packages[] = ['id' => $pk['id'], 'name' => $pk['name'], 'service' => $s['name'], 'path' => $s['path']];
+    return [
+        'leads' => leads_list(),
+        'leadsEmail' => (string)(leads_settings()['leadsEmail'] ?? ''),
+        'statuses' => LEADS_STATUSES,
+        'services' => $services,
+        'packages' => $packages,
     ];
 }
 
@@ -138,6 +153,19 @@ try {
             $saved = upload_save($_FILES['file'] ?? []);
             $r = store_apply('replace', ['id' => $id, 'image' => $saved['image'], 'imageLarge' => $saved['imageLarge'], 'layout' => $saved['layout']]);
             reply($r['status'], ['portfolio' => $r['portfolio'], 'error' => $r['error']]);
+        case 'prices':
+            $r = store_apply('prices', $input);
+            reply($r['status'], ['portfolio' => $r['portfolio'], 'error' => $r['error']]);
+        case 'leads':
+            reply(200, leads_payload());
+        case 'lead_status':
+            leads_set_status((string)($input['id'] ?? ''), (string)($input['status'] ?? ''))
+                ? reply(200, leads_payload()) : reply(422, ['error' => 'Pedido ou estado inválido.'] + leads_payload());
+        case 'lead_delete':
+            leads_delete((string)($input['id'] ?? '')) ? reply(200, leads_payload()) : reply(404, ['error' => 'Este pedido já não existe.'] + leads_payload());
+        case 'leads_email':
+            leads_set_email((string)($input['email'] ?? ''))
+                ? reply(200, leads_payload()) : reply(422, ['error' => 'Este email não parece certo.'] + leads_payload());
         case 'copy':
             $r = store_apply('copy', $input);
             reply($r['status'], ['portfolio' => $r['portfolio'], 'error' => $r['error']]);

@@ -110,6 +110,7 @@ function store_apply(string $op, array $args): array {
 function store_mutate(array &$p, string $op, array $args): array {
     if ($op === 'undo_feature') return store_undo_feature($p, (string)($args['which'] ?? ''));
     if ($op === 'copy') return store_set_copy($p, $args);
+    if ($op === 'prices') return store_set_prices($p, $args);
     $id = $args['id'] ?? null;
     if (!is_string($id) || !preg_match(STORE_ID_PATTERN, $id)) return [422, 'invalid id'];
     $i = store_index($p, $id);
@@ -269,5 +270,21 @@ function store_set_copy(array &$p, array $args): array {
 
     if ($entry) $copy[$key] = $entry; else unset($copy[$key]);
     if ($copy) $p['pageCopy'] = $copy; else unset($p['pageCopy']);
+    return [200, null];
+}
+
+/** Starting prices of the service packages (whole euros; 0 or empty = "sob orçamento"). */
+function store_set_prices(array &$p, array $args): array {
+    require_once __DIR__ . '/services.php';
+    $valid = services_package_ids();
+    $prices = is_array($p['prices'] ?? null) ? $p['prices'] : [];
+    foreach ((array)($args['prices'] ?? []) as $id => $value) {
+        if (!in_array($id, $valid, true)) return [422, 'invalid package'];
+        $value = is_string($value) ? trim($value) : $value;
+        if ($value === '' || $value === null || $value === 0 || $value === '0') { unset($prices[$id]); continue; }
+        if (!is_numeric($value) || (int)$value != $value || (int)$value < 1 || (int)$value > 100000) return [422, 'invalid price'];
+        $prices[$id] = (int)$value;
+    }
+    if ($prices) $p['prices'] = $prices; else unset($p['prices']);
     return [200, null];
 }
