@@ -147,6 +147,8 @@ try {
                 'category' => (string)($input['category'] ?? ''),
                 'image' => $saved['image'],
                 'imageLarge' => $saved['imageLarge'],
+                'gallery' => (string)($input['gallery'] ?? '1'),
+                'story' => (string)($input['story'] ?? ''),
             ]);
             reply($r['status'], ['portfolio' => $r['portfolio'], 'error' => $r['error']]);
         case 'replace':

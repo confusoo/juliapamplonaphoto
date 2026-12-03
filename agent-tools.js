@@ -48,7 +48,7 @@
         const data = await portfolio();
         const labels = Object.fromEntries((data.categories || []).map(c => [c.id, c.label]));
         const photos = (data.projects || [])
-          .filter(p => p.visible !== false && (!category || p.category === category))
+          .filter(p => p.visible !== false && p.gallery !== false && (!category || p.category === category))
           .map(p => ({ title: p.title, caption: p.note || '', category: p.category, categoryLabel: labels[p.category] || '', description: p.alt || '', image: abs(p.imageLarge || p.image) }));
         return text({ count: photos.length, photos });
       },

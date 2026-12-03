@@ -20,7 +20,7 @@ $pages = [
 ];
 $stories = store_published_stories(site_portfolio());
 if ($stories) $pages[] = ['/historias', $home, 'weekly', '0.9'];
-foreach ($stories as $st) $pages[] = ['/historias/' . $st['slug'], substr((string)($st['updated'] ?? ''), 0, 10) ?: $home, 'monthly', '0.8', $st['resolved']];
+foreach ($stories as $st) $pages[] = ['/historias/' . $st['slug'], substr((string)($st['updated'] ?? ''), 0, 10) ?: $home, 'monthly', '0.8', array_merge($st['resolved'], $st['resolvedMore'])];
 echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
 echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">' . "\n";
 foreach ($pages as $row) {

@@ -124,7 +124,7 @@ function site_photos(?array $portfolio = null, string $category = ''): array {
     $labels = array_column($portfolio['categories'] ?? [], 'label', 'id');
     $out = [];
     foreach ($portfolio['projects'] ?? [] as $p) {
-        if (($p['visible'] ?? true) === false) continue;
+        if (($p['visible'] ?? true) === false || ($p['gallery'] ?? true) === false) continue;
         if ($category !== '' && ($p['category'] ?? '') !== $category) continue;
         $out[] = [
             'title' => (string)($p['title'] ?? ''),
@@ -405,7 +405,7 @@ function site_home_html(): string {
     if ($gallery) {
         $labels = array_column($portfolio['categories'] ?? [], 'label', 'id');
         foreach ($portfolio['projects'] ?? [] as $i => $p) {
-            if (($p['visible'] ?? true) === false) continue;
+            if (($p['visible'] ?? true) === false || ($p['gallery'] ?? true) === false) continue;
             $story = $storyOf[$p['id'] ?? ''] ?? null;
             $card = $doc->createElement($story ? 'a' : 'button');
             if ($story) { $card->setAttribute('href', '/historias/' . $story); $card->setAttribute('data-story', $story); }

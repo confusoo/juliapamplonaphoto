@@ -184,3 +184,34 @@ function test_stats_counts_and_sources() {
     eq($sum['sources'], ['instagram' => 1]);
     eq($sum['events'], ['pedido' => 1]);
 }
+
+function test_story_more_photos_and_story_only_uploads() {
+    store_apply('story_save', story_args(['title' => 'Mais', 'photos' => ['onde-a-luz']]));
+    $r = store_apply('add', sample_story_card('foto-extra-1') + ['gallery' => '0', 'story' => 'mais']);
+    eq($r['status'], 200);
+    $p = $r['portfolio'];
+    eq(end($p['projects'])['id'], 'foto-extra-1', 'story-only photos go to the end');
+    eq(end($p['projects'])['gallery'], false);
+    eq($p['stories'][0]['more'], ['foto-extra-1'], 'attached to the story');
+    // not in the gallery data used by the home page, MCP and service pages
+    ok(!in_array('foto-extra-1', array_column(site_photos($p), 'title'), true) && count(site_photos($p)) === 13, 'kept out of site_photos');
+    // a later save without it (editor opened before the upload) keeps it
+    $r = store_apply('story_save', story_args(['title' => 'Mais', 'slug' => 'mais', 'previous' => 'mais', 'photos' => ['onde-a-luz'], 'more' => []]));
+    eq($r['portfolio']['stories'][0]['more'], ['foto-extra-1']);
+    $pub = store_published_stories($r['portfolio']);
+    eq(array_column($pub[0]['resolvedMore'], 'id'), ['foto-extra-1']);
+    // deleting the story removes its own photos, not portfolio ones
+    store_apply('story_delete', ['slug' => 'mais']);
+    $ids = array_column(store_read()['projects'], 'id');
+    ok(!in_array('foto-extra-1', $ids, true) && in_array('onde-a-luz', $ids, true));
+}
+
+function test_story_more_validation() {
+    $r = store_apply('story_save', story_args(['photos' => ['onde-a-luz'], 'more' => ['onde-a-luz', 'presenca', 'presenca', 'nao-existe']]));
+    eq($r['portfolio']['stories'][0]['more'], ['presenca'], 'no repeats, nothing from the main sequence, only real photos');
+}
+
+function sample_story_card(string $id): array {
+    require_once __DIR__ . '/../admin/lib/site.php';
+    return ['id' => $id, 'title' => 'Extra', 'alt' => 'x', 'category' => 'casais', 'image' => 'photo.php?f=' . str_repeat('b', 32) . '.jpg'];
+}

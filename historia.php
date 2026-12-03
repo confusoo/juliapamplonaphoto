@@ -72,8 +72,22 @@ $quote = '/pedir-orcamento?servico=' . rawurlencode($story['service']) . '&histo
 $cta = $story['service'] === 'restaurantes' || $story['service'] === 'visual' ? 'Quero um projeto assim' : 'Quero uma sessão assim';
 $url = SITE_URL . '/historias/' . $story['slug'];
 
-$figure = fn(array $p, string $class = '') => '<figure' . ($class ? ' class="' . $class . '"' : '') . '><img src="' . $e($img($p)) . '" alt="' . $e(($p['alt'] ?? '') ?: $story['title']) . '" loading="lazy" decoding="async">'
-    . (($p['title'] ?? '') && ($p['title'] ?? '') !== 'Nova fotografia' ? '<figcaption>' . $e($p['title']) . '</figcaption>' : '') . '</figure>';
+$caption = fn(array $p) => ($p['title'] ?? '') && !in_array($p['title'], ['Nova fotografia', 'Fotografia'], true) && $p['title'] !== $story['title'] ? (string)$p['title'] : '';
+// Every photo links to its large version: the viewer (story-viewer.js) opens it in place; without JavaScript the link still works.
+$figure = fn(array $p, string $class = '') => '<figure' . ($class ? ' class="' . $class . '"' : '') . '><a class="story-zoom" href="' . $e($img($p)) . '" data-full>'
+    . '<img src="' . $e($img($p)) . '" alt="' . $e(($p['alt'] ?? '') ?: $story['title']) . '" loading="lazy" decoding="async"></a>'
+    . ($caption($p) ? '<figcaption>' . $e($caption($p)) . '</figcaption>' : '') . '</figure>';
+$more = $story['resolvedMore'];
+$moreHtml = '';
+if ($more) {
+    $moreHtml = '<section class="story-more section-pad-x" id="mais" aria-labelledby="mais-titulo"><div class="section-kicker"><span id="mais-titulo">MAIS FOTOGRAFIAS</span><span>' . count($more) . ' FOTOGRAFIAS</span></div>'
+        . '<div class="story-more-grid" data-more-grid>';
+    foreach ($more as $p) {
+        $moreHtml .= '<a class="story-zoom" href="' . $e($img($p)) . '" data-full' . ($caption($p) ? ' data-caption="' . $e($caption($p)) . '"' : '') . '>'
+            . '<img src="' . $e($small($p)) . '" alt="' . $e(($p['alt'] ?? '') ?: $story['title']) . '" loading="lazy" decoding="async"></a>';
+    }
+    $moreHtml .= '</div></section>';
+}
 // Rhythm: a wide frame, then a pair, then a detail — repeated.
 $sequence = '';
 for ($i = 0, $n = count($photos), $step = 0; $i < $n; $step++) {
@@ -88,11 +102,13 @@ foreach (preg_split("/\n{2,}/", trim($story['intro'])) as $para) if (trim($para)
 
 $body = '<article class="story">'
     . '<p class="story-back section-pad-x"><a href="/historias">← Voltar às histórias</a></p>'
-    . '<figure class="story-cover"><img src="' . $e($img($cover)) . '" alt="' . $e(($cover['alt'] ?? '') ?: $story['title']) . '" fetchpriority="high" decoding="async"></figure>'
+    . '<figure class="story-cover"><a class="story-zoom" href="' . $e($img($cover)) . '" data-full><img src="' . $e($img($cover)) . '" alt="' . $e(($cover['alt'] ?? '') ?: $story['title']) . '" fetchpriority="high" decoding="async"></a></figure>'
     . '<header class="story-head section-pad-x"><p class="eyebrow">' . $e(mb_strtoupper($svc['name'])) . ($story['place'] ? ' / ' . $e(mb_strtoupper($story['place'])) : '') . '</p>'
     . '<h1>' . $e($story['title']) . '</h1>' . ($intro ? '<div class="story-intro">' . $intro . '</div>' : '')
-    . '<a class="contact-button" href="' . $e($quote) . '">' . $e($cta) . ' <span>↗</span></a></header>'
+    . '<div class="svc-actions"><a class="contact-button" href="' . $e($quote) . '">' . $e($cta) . ' <span>↗</span></a>'
+    . ($more ? '<a class="text-link" href="#mais">Ver mais ' . count($more) . ' fotografias <span>↓</span></a>' : '') . '</div></header>'
     . ($sequence ? '<div class="story-sequence">' . $sequence . '</div>' : '')
+    . $moreHtml
     . ($story['note'] ? '<blockquote class="story-note section-pad-x"><p>“' . $e($story['note']) . '”</p><cite>Júlia</cite></blockquote>' : '')
     . '</article>'
     . '<section class="contact svc-cta"><div class="contact-inner"><p class="eyebrow"><span class="eyebrow-star">✳</span> ' . $e($svc['name']) . '</p>'
@@ -101,16 +117,17 @@ $body = '<article class="story">'
     . '<a class="contact-alt" href="' . $e($svc['path']) . '">Ver ' . $e(mb_strtolower($svc['name'])) . ' <span>↗</span></a></div></section>';
 
 $description = mb_substr(trim(preg_replace('/\s+/', ' ', $story['intro'])) ?: ($svc['name'] . ($story['place'] ? ' em ' . $story['place'] : '') . ', fotografado por Júlia Pamplona.'), 0, 160);
-$all = $story['resolved'];
+$all = array_merge($story['resolved'], $story['resolvedMore']);
 echo layout_page([
     'title' => $story['title'] . ' — ' . $svc['name'] . ($story['place'] ? ', ' . $story['place'] : '') . ' | Júlia Pamplona',
     'description' => $description, 'path' => '/historias/' . $story['slug'], 'current' => '/historias',
-    'image' => $img($cover), 'body' => $body,
+    'image' => $img($cover), 'body' => $body, 'scripts' => ['/story-viewer.js'],
     'ld' => ['@context' => 'https://schema.org', '@graph' => [
         ['@type' => 'ImageGallery', '@id' => "$url#historia", 'url' => $url, 'name' => $story['title'], 'description' => $description, 'inLanguage' => 'pt-PT',
          'isPartOf' => ['@id' => SITE_URL . '/#website'], 'author' => ['@id' => SITE_URL . '/#julia'], 'about' => ['@id' => SITE_URL . $svc['path'] . '#servico'],
          'dateModified' => $story['updated'] ?? null,
          ...($story['place'] ? ['contentLocation' => ['@type' => 'Place', 'name' => $story['place']]] : []),
+         'numberOfItems' => count($all),
          'primaryImageOfPage' => ['@type' => 'ImageObject', 'url' => $img($cover)],
          'associatedMedia' => array_map(fn($p) => ['@type' => 'ImageObject', 'contentUrl' => $img($p), 'description' => ($p['alt'] ?? '') ?: $story['title'],
             'creator' => ['@id' => SITE_URL . '/#julia'], 'creditText' => 'Júlia Pamplona', 'copyrightNotice' => '© Júlia Pamplona', 'license' => SITE_URL . '/termos',

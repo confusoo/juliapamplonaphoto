@@ -124,7 +124,8 @@ function store_mutate(array &$p, string $op, array $args): array {
             if ($image === '') return [422, 'missing image'];
             $category = store_category_ok($p, $args['category'] ?? null) ? $args['category'] : ($p['categories'][0]['id'] ?? '');
             $layout = in_array($args['layout'] ?? '', STORE_LAYOUTS, true) ? ($args['layout'] ?? '') : '';
-            array_unshift($p['projects'], [
+            $only = isset($args['gallery']) && in_array($args['gallery'], [false, 0, '0', 'false'], true);
+            $new = [
                 'id' => $id,
                 'title' => store_clean_text($args['title'] ?? 'Nova fotografia', 120) ?: 'Nova fotografia',
                 'note' => store_clean_text($args['note'] ?? ''),
@@ -134,7 +135,10 @@ function store_mutate(array &$p, string $op, array $args): array {
                 'imageLarge' => (string)($args['imageLarge'] ?? '') ?: $image,
                 'layout' => $layout,
                 'visible' => true,
-            ]);
+            ] + ($only ? ['gallery' => false] : []);
+            // Photos uploaded for a story only live at the end, out of the gallery's order.
+            if ($only) $p['projects'][] = $new; else array_unshift($p['projects'], $new);
+            if ($only && ($story = (string)($args['story'] ?? '')) !== '') store_story_attach($p, $story, $id);
             return [200, null];
 
         case 'replace':
@@ -292,7 +296,18 @@ function store_set_prices(array &$p, array $args): array {
 }
 
 const STORE_STORY_SLUG = '/^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$/';
-const STORE_STORY_MAX_PHOTOS = 40;
+const STORE_STORY_MAX_PHOTOS = 40;    // main sequence
+const STORE_STORY_MAX_MORE = 200;     // "Mais fotografias"
+
+/** Add an uploaded photo to a story's "Mais fotografias". */
+function store_story_attach(array &$p, string $slug, string $id): void {
+    foreach ($p['stories'] ?? [] as $i => $st) {
+        if (($st['slug'] ?? '') !== $slug) continue;
+        $more = (array)($st['more'] ?? []);
+        if (!in_array($id, $more, true) && !in_array($id, (array)($st['photos'] ?? []), true) && count($more) < STORE_STORY_MAX_MORE) $more[] = $id;
+        $p['stories'][$i]['more'] = $more;
+    }
+}
 
 /** "Andréia & Sérgio — Fonte da Telha" -> "andreia-sergio-fonte-da-telha" */
 function store_slugify(string $text): string {
@@ -320,8 +335,13 @@ function store_story_save(array &$p, array $args): array {
     foreach ((array)($args['photos'] ?? []) as $id) {
         if (is_string($id) && in_array($id, $ids, true) && !in_array($id, $photos, true)) $photos[] = $id;
     }
+    $more = [];
+    foreach ((array)($args['more'] ?? []) as $id) {
+        if (is_string($id) && in_array($id, $ids, true) && !in_array($id, $photos, true) && !in_array($id, $more, true)) $more[] = $id;
+    }
     if (!$photos) return [422, 'no photos'];
     if (count($photos) > STORE_STORY_MAX_PHOTOS) return [422, 'too many photos'];
+    if (count($more) > STORE_STORY_MAX_MORE) return [422, 'too many photos'];
     $intro = mb_substr(trim(str_replace("\r", '', (string)($args['intro'] ?? ''))), 0, 1500);
     $intro = (string)preg_replace('/[\x00-\x09\x0B-\x1F\x7F]+/u', ' ', $intro);
     $story = [
@@ -332,6 +352,7 @@ function store_story_save(array &$p, array $args): array {
         'intro' => $intro,
         'note' => store_clean_text($args['note'] ?? '', 400),
         'photos' => $photos,
+        'more' => $more,
         'published' => !empty($args['published']),
         'updated' => gmdate('c'),
     ];
@@ -343,7 +364,14 @@ function store_story_save(array &$p, array $args): array {
         elseif (($st['slug'] ?? '') === $slug) return [409, 'slug taken'];   // a new story, or a rename onto another
     }
     if ($previous !== '' && $at < 0) return [404, 'not found'];
-    if ($at >= 0) $stories[$at] = $story; else array_unshift($stories, $story);
+    if ($at >= 0) {
+        // Photos uploaded into the story while it was being edited (not yet in this save).
+        foreach ((array)($stories[$at]['more'] ?? []) as $id) {
+            $isOwn = ($p['projects'][store_index($p, $id)]['gallery'] ?? true) === false;
+            if ($isOwn && !in_array($id, $story['photos'], true) && !in_array($id, $story['more'], true) && !in_array($id, (array)($args['removed'] ?? []), true)) $story['more'][] = $id;
+        }
+        $stories[$at] = $story;
+    } else array_unshift($stories, $story);
     $p['stories'] = $stories;
     return [200, null];
 }
@@ -352,6 +380,13 @@ function store_story_delete(array &$p, string $slug): array {
     $stories = is_array($p['stories'] ?? null) ? $p['stories'] : [];
     $left = array_values(array_filter($stories, fn($st) => ($st['slug'] ?? '') !== $slug));
     if (count($left) === count($stories)) return [404, 'not found'];
+    $gone = array_values(array_filter($stories, fn($st) => ($st['slug'] ?? '') === $slug))[0];
+    $stillUsed = [];
+    foreach ($left as $st) $stillUsed = array_merge($stillUsed, (array)($st['photos'] ?? []), (array)($st['more'] ?? []));
+    foreach (array_merge((array)($gone['photos'] ?? []), (array)($gone['more'] ?? [])) as $id) {
+        $i = store_index($p, $id);
+        if ($i >= 0 && ($p['projects'][$i]['gallery'] ?? true) === false && !in_array($id, $stillUsed, true)) store_mutate($p, 'delete', ['id' => $id]);
+    }
     if ($left) $p['stories'] = $left; else unset($p['stories']);
     return [200, null];
 }
@@ -364,7 +399,8 @@ function store_published_stories(array $p): array {
     foreach ((array)($p['stories'] ?? []) as $st) {
         if (empty($st['published'])) continue;
         $photos = array_values(array_filter(array_map(fn($id) => $byId[$id] ?? null, (array)($st['photos'] ?? []))));
-        if ($photos) $out[] = $st + ['resolved' => $photos];
+        $more = array_values(array_filter(array_map(fn($id) => $byId[$id] ?? null, (array)($st['more'] ?? []))));
+        if ($photos) $out[] = $st + ['resolved' => $photos, 'resolvedMore' => $more];
     }
     return $out;
 }

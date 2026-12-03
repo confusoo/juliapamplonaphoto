@@ -175,7 +175,7 @@
   function opMove(id, delta) {
     const i = findIndex(id);
     const to = i + delta;
-    if (i < 0 || to < 0 || to >= state.portfolio.projects.length) return;
+    if (i < 0 || to < 0 || to >= state.portfolio.projects.length || state.portfolio.projects[to].gallery === false) return;
     const [card] = state.portfolio.projects.splice(i, 1);
     state.portfolio.projects.splice(to, 0, card);
     renderList(id);
@@ -493,7 +493,9 @@
 
   function storyEditor(root, story) {
     const isNew = !story;
-    const draft = story ? { ...story, photos: [...story.photos] } : { title: '', slug: '', service: 'casais', place: '', intro: '', note: '', photos: [], published: false };
+    const draft = story ? { ...story, photos: [...story.photos], more: [...(story.more || [])] } : { title: '', slug: '', service: 'casais', place: '', intro: '', note: '', photos: [], more: [], published: false };
+    const byId = id => state.portfolio.projects.find(p => p.id === id);
+    const own = id => byId(id)?.gallery === false;          // uploaded for this story only
     let slugTouched = !isNew;
     const err = h('p', { class: 'form-error', role: 'alert' });
     const field = (label, input, hint) => h('label', { class: 'tf' }, h('span', { class: 'tf-head' }, h('span', {}, label)), input, hint ? h('span', { class: 'hint' }, hint) : null);
@@ -508,20 +510,97 @@
     const published = h('input', { type: 'checkbox', checked: draft.published });
 
     const grid = h('div', { class: 'story-picker' });
+    const mainCount = h('span', {});
+    // Main sequence: gallery photos plus this story's own uploads. Tapping an own photo moves it between the sequence and "Mais fotografias".
     const drawPicker = () => {
-      grid.replaceChildren(...state.portfolio.projects.filter(p => p.visible !== false).map(p => {
+      const pool = state.portfolio.projects.filter(p => p.visible !== false && (p.gallery !== false || draft.photos.includes(p.id) || draft.more.includes(p.id)));
+      mainCount.textContent = `Fotografias principais (${draft.photos.length})`;
+      grid.replaceChildren(...pool.map(p => {
         const n = draft.photos.indexOf(p.id);
         return h('button', { type: 'button', class: `pick ${n >= 0 ? 'on' : ''}`, 'aria-pressed': String(n >= 0), 'aria-label': `${p.title}${n >= 0 ? `, ${n + 1}.ª` : ''}`,
-          onclick: () => { if (n >= 0) draft.photos.splice(n, 1); else draft.photos.push(p.id); drawPicker(); } },
-          thumb(p.image), n >= 0 ? h('span', { class: 'pick-n' }, n === 0 ? 'Capa' : String(n + 1)) : null);
+          onclick: () => {
+            if (n >= 0) { draft.photos.splice(n, 1); if (own(p.id)) draft.more.unshift(p.id); }
+            else { draft.photos.push(p.id); draft.more = draft.more.filter(id => id !== p.id); }
+            drawPicker(); drawMore();
+          } },
+          thumb(p.image), n >= 0 ? h('span', { class: 'pick-n' }, n === 0 ? 'Capa' : String(n + 1)) : own(p.id) ? h('span', { class: 'pick-own' }, 'Só aqui') : null);
       }));
     };
-    drawPicker();
+
+    // "Mais fotografias": uploads straight into the story, shown behind "Ver mais" on the site.
+    const moreGrid = h('div', { class: 'story-picker more' });
+    const moreCount = h('span', {});
+    const pending = new Map();   // upload id -> { preview, progress, error }
+    const drawMore = () => {
+      moreCount.textContent = `Mais fotografias (${draft.more.length})`;
+      const tiles = draft.more.map(id => byId(id)).filter(Boolean).map(p => h('div', { class: 'pick on more-tile' },
+        thumb(p.image),
+        h('button', { type: 'button', class: 'tile-x', 'aria-label': `Tirar ${p.title} da história`, onclick: () => {
+          draft.more = draft.more.filter(x => x !== p.id);
+          if (own(p.id)) {                    // only used here: remove the photo itself (can be undone)
+            const i = findIndex(p.id);
+            const [card] = state.portfolio.projects.splice(i, 1);
+            enqueue({ send: () => api('delete', { id: p.id }) });
+            status('Fotografia removida', 'ok', { ms: UNDO_MS, action: { label: 'Anular', run: () => {
+              state.portfolio.projects.push(card); draft.more.push(card.id); drawMore();
+              enqueue({ send: () => api('undo', { id: card.id }) });
+            } } });
+          }
+          drawMore(); drawPicker();
+        } }, '×'),
+        h('button', { type: 'button', class: 'tile-up', 'aria-label': `Passar ${p.title} para as principais`, onclick: () => {
+          draft.more = draft.more.filter(x => x !== p.id); draft.photos.push(p.id); drawMore(); drawPicker();
+        } }, '↑')));
+      const waiting = [...pending.entries()].map(([id, u]) => h('div', { class: 'pick more-tile' },
+        h('img', { src: u.preview, alt: '' }),
+        h('span', { class: 'ring', 'data-ring': id }, u.error ? '!' : `${Math.round((u.progress || 0) * 100)}%`)));
+      moreGrid.replaceChildren(...tiles, ...waiting);
+    };
+    const savedSlug = () => story?.slug || draft.savedSlug || '';
+    const uploadInput = h('input', { type: 'file', accept: 'image/*', multiple: true, onchange: e => { addToStory(e.target.files); e.target.value = ''; } });
+    const uploadLabel = h('label', { class: 'add add-small' }, uploadInput, '＋ Enviar fotografias');
+    const uploadHint = h('p', { class: 'hint' });
+    const syncUpload = () => {
+      const ok = !!savedSlug();
+      uploadInput.disabled = !ok;
+      uploadLabel.classList.toggle('disabled', !ok);
+      uploadHint.textContent = ok ? 'Aparecem só nesta história, no botão “Ver mais fotografias”. Podes enviar várias de uma vez.' : 'Guarda a história primeiro; depois podes enviar fotografias para ela.';
+    };
+    async function addToStory(files) {
+      const slug = savedSlug();
+      if (!slug) return;
+      for (const file of [...files]) {
+        const id = newId();
+        if (file.size > MAX_UPLOAD) { status(`${file.name}: demasiado grande (máx. ${boot.maxUploadMb || 60} MB)`, 'err', { ms: 4000 }); continue; }
+        const entry = { id, file, preview: URL.createObjectURL(file), progress: 0 };
+        pending.set(id, entry);
+        drawMore();
+        Object.assign(batch, { total: batch.done >= batch.total ? 1 : batch.total + 1, done: batch.done >= batch.total ? 0 : batch.done, bytes: file.size });
+        await new Promise(resolve => enqueue(uploadJob({
+          action: 'upload', entry, file,
+          fields: { id, title: title.value.trim() || 'Fotografia', gallery: '0', story: slug },
+          onDone: data => {
+            batch.done++;
+            pending.delete(id);
+            URL.revokeObjectURL(entry.preview);
+            const card = data.portfolio.projects.find(p => p.id === id);
+            if (card && !byId(id)) state.portfolio.projects.push(card);
+            state.portfolio.stories = data.portfolio.stories;
+            if (!draft.more.includes(id) && !draft.photos.includes(id)) draft.more.push(id);
+            drawMore();
+            resolve();
+          },
+          onFail: ex => { batch.done++; entry.error = ex.data?.error || 'erro'; drawMore(); status('Uma fotografia não foi enviada. Tenta de novo.', 'err', { ms: 4000 }); resolve(); },
+        })));
+      }
+      status('Fotografias enviadas — carrega em Guardar para publicar a ordem.', 'ok', { ms: 3000 });
+    }
+    drawPicker(); drawMore(); syncUpload();
 
     const saveBtn = h('button', { type: 'button', class: 'btn btn-ink' }, 'Guardar');
     saveBtn.addEventListener('click', async () => {
       const body = { title: title.value.trim(), slug: slugify(slug.value || title.value), service: service.value, place: place.value.trim(),
-        intro: intro.value, note: note.value.trim(), photos: draft.photos, published: published.checked, previous: story?.slug || '' };
+        intro: intro.value, note: note.value.trim(), photos: draft.photos, more: draft.more, published: published.checked, previous: savedSlug() };
       if (!body.title) { err.textContent = 'Dá um título à história.'; return; }
       if (!body.photos.length) { err.textContent = 'Escolhe pelo menos uma fotografia (a primeira é a capa).'; return; }
       saveBtn.disabled = true;
@@ -529,6 +608,13 @@
         const r = await api('story_save', body);
         state.portfolio = r.portfolio;
         status(body.published ? 'História publicada' : 'Rascunho guardado');
+        if (isNew && !draft.savedSlug) {      // stay to add more photos
+          draft.savedSlug = body.slug;
+          story = state.portfolio.stories.find(st => st.slug === body.slug) || null;
+          syncUpload();
+          status('Guardada — já podes enviar mais fotografias.', 'ok', { ms: 3000 });
+          return;
+        }
         renderStories(root);
       } catch (ex) {
         const why = { 'slug taken': 'Já existe uma história com este endereço.', 'invalid slug': 'O endereço só pode ter letras, números e hífenes.' }[ex.data?.error];
@@ -551,9 +637,13 @@
         field('Texto', intro, 'Uma linha em branco separa parágrafos.'),
         field('Nota em destaque', note),
         h('div', { class: 'tf' },
-          h('div', { class: 'tf-head' }, h('span', {}, `Fotografias (${draft.photos.length})`)),
-          h('p', { class: 'hint' }, 'Toca pela ordem em que devem aparecer. A primeira é a capa.'),
+          h('div', { class: 'tf-head' }, mainCount),
+          h('p', { class: 'hint' }, 'A sequência da história. Toca pela ordem em que devem aparecer; a primeira é a capa.'),
           grid),
+        h('div', { class: 'tf' },
+          h('div', { class: 'tf-head' }, moreCount),
+          uploadHint, uploadLabel, moreGrid,
+          h('p', { class: 'hint' }, '↑ passa uma foto para a sequência principal. × tira-a da história.')),
         h('label', { class: 'tf check-row' }, published, h('span', {}, 'Publicar no site')),
         h('p', { class: 'hint pad' }, 'Antes de publicar nomes de clientes ou fotos de um negócio, confirma que têm autorização.')),
       err,
@@ -834,8 +924,8 @@
 
   function renderList(flashId = null) {
     if (!listEl || !state.portfolio) return;
-    const projects = state.portfolio.projects;
-    const uploads = [...state.uploads.values()].filter(u => !projects.some(p => p.id === u.id));
+    const projects = state.portfolio.projects.filter(p => p.gallery !== false);   // story-only photos live in their story
+    const uploads = [...state.uploads.values()].filter(u => !state.portfolio.projects.some(p => p.id === u.id));
     const visible = projects.filter(p => p.visible !== false).length;
     const rows = [];
 

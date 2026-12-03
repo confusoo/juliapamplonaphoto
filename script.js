@@ -349,7 +349,7 @@
 
     applyPortfolioCopy(data.pageCopy);
     window.siteMotion?.prepareText();
-    data.projects = data.projects.filter(project => project.visible !== false);
+    data.projects = data.projects.filter(project => project.visible !== false && project.gallery !== false);
     const categories = new Map(data.categories.map(category => [category.id, category.label]));
     filterRow.replaceChildren(makeFilter('all', 'Tudo', data.projects.length), ...data.categories.map(category => makeFilter(category.id, category.label)));
     const storyOf = new Map();

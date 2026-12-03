@@ -69,6 +69,7 @@ Pré-visualizar localmente: `PAINEL_DATA=/tmp/painel php -S localhost:8000` e ab
 - Uma história junta várias fotografias do portefólio numa sessão com link próprio: `/historias/{endereço}` (`historia.php`), com o índice em `/historias`.
 - No Painel, separador **Histórias**: título, endereço, serviço, local, texto, nota em destaque e as fotografias pela ordem (a primeira é a capa). Só aparece no site quando está marcada como publicada.
 - No site, as fotografias de uma história publicada abrem-na, com uma transição em que a foto cresce até à capa (onde o navegador suporta; com "reduzir movimento" o link abre normalmente). O botão "Quero uma sessão assim" leva a história como referência para o pedido de orçamento.
+- **Mais fotografias**: no editor da história, "＋ Enviar fotografias" junta fotos que aparecem só nessa história (não entram na galeria da página inicial). ↑ passa uma foto para a sequência principal, × tira-a. No site aparecem numa grelha "Mais fotografias" (com mais de 15, mostra 12 e um botão "Ver todas"), e qualquer foto da história abre um visualizador em ecrã inteiro (setas, teclado, deslizar no telemóvel). Apagar a história envia para o lixo as fotos que eram só dela.
 - O menu e o botão "Ver histórias" da capa só aparecem quando existe pelo menos uma história publicada.
 
 ## Números
