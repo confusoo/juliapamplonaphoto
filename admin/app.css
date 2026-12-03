@@ -218,3 +218,4 @@ iframe.measure { position: fixed; left: -10000px; top: 0; width: 1280px; height:
 .mark-opt .mark-none { font-size: 12px; color: #f0f3eb; }
 .mark-box .swatches { align-items: center; }
 .mark-copy { min-height: 40px; padding: 6px 14px; font-size: 14px; }
+.mark-box .reset { border: 0; background: none; padding: 6px 4px; font-size: 13px; color: var(--danger); text-decoration: underline; cursor: pointer; }
