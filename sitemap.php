@@ -18,9 +18,13 @@ $pages = [
     ['/pedir-orcamento', $home, 'monthly', '0.7'],
     ['/termos', date('Y-m-d', (int)@filemtime(__DIR__ . '/termos.html') ?: time()), 'yearly', '0.3'],
 ];
+$stories = store_published_stories(site_portfolio());
+if ($stories) $pages[] = ['/historias', $home, 'weekly', '0.9'];
+foreach ($stories as $st) $pages[] = ['/historias/' . $st['slug'], substr((string)($st['updated'] ?? ''), 0, 10) ?: $home, 'monthly', '0.8', $st['resolved']];
 echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
 echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">' . "\n";
-foreach ($pages as [$path, $mod, $freq, $prio]) {
+foreach ($pages as $row) {
+    [$path, $mod, $freq, $prio] = $row;
     echo "  <url>\n    <loc>" . $e(SITE_URL . $path) . "</loc>\n    <lastmod>$mod</lastmod>\n    <changefreq>$freq</changefreq>\n    <priority>$prio</priority>\n";
     if ($path === '/') {
         try { $photos = site_photos(); } catch (Throwable $t) { $photos = []; }
@@ -33,6 +37,7 @@ foreach ($pages as [$path, $mod, $freq, $prio]) {
             echo "    <image:image><image:loc>" . $e($img) . "</image:loc></image:image>\n";
         }
     }
+    foreach ($row[4] ?? [] as $proj) echo "    <image:image><image:loc>" . $e(site_abs((string)(($proj['imageLarge'] ?? '') ?: $proj['image']))) . "</image:loc></image:image>\n";
     echo "  </url>\n";
 }
 echo "</urlset>\n";

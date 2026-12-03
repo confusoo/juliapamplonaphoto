@@ -2,13 +2,18 @@
 // /pedir-orcamento: the quote request form. Works without JavaScript.
 require_once __DIR__ . '/admin/lib/layout.php';
 require_once __DIR__ . '/admin/lib/leads.php';
+require_once __DIR__ . '/admin/lib/stats.php';
 
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-store, private');
 header('X-LiteSpeed-Cache-Control: no-cache');
 
 $services = array_map(fn($s) => $s['name'], SITE_SERVICES) + ['outro' => 'Outro'];
-$values = ['servico' => (string)($_GET['servico'] ?? ''), 'pacote' => (string)($_GET['pacote'] ?? '')];
+$values = ['servico' => (string)($_GET['servico'] ?? ''), 'pacote' => (string)($_GET['pacote'] ?? ''), 'historia' => (string)($_GET['historia'] ?? '')];
+// Which page or campaign led here: ?ref= / ?utm_source=, else the page of this site the visitor came from.
+$refPath = (string)parse_url((string)($_SERVER['HTTP_REFERER'] ?? ''), PHP_URL_PATH);
+$refHost = strtolower((string)parse_url((string)($_SERVER['HTTP_REFERER'] ?? ''), PHP_URL_HOST));
+$values['origem'] = (string)($_GET['ref'] ?? $_GET['utm_source'] ?? '') ?: ($refHost === strtolower((string)($_SERVER['HTTP_HOST'] ?? '')) ? $refPath : ($refHost ? $refHost : 'direto'));
 $errors = [];
 $failed = '';
 
@@ -29,7 +34,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             } else {
                 $saved = leads_add($lead);
                 leads_notify($saved, $services[$lead['service']]);
-                header('Location: /pedir-orcamento?enviado=1', true, 303);
+                stats_hit('/pedir-orcamento', 'pedido');
+                header('Location: /pedir-orcamento?enviado=' . rawurlencode(leads_reference($saved['id'])), true, 303);
                 exit;
             }
         } catch (Throwable $ex) {
@@ -45,9 +51,11 @@ $err = fn(string $k) => isset($errors[$k]) ? '<span class="field-err" id="err-' 
 $aria = fn(string $k) => isset($errors[$k]) ? ' aria-invalid="true" aria-describedby="err-' . $k . '"' : '';
 
 if (isset($_GET['enviado'])) {
+    $ref = preg_match('/^JP-[A-Z0-9]{5}$/', (string)$_GET['enviado']) ? (string)$_GET['enviado'] : '';
     $body = '<section class="doc-body section-pad quote-done"><p class="eyebrow"><span class="eyebrow-star">✳</span> Pedido enviado</p>'
         . '<h1>Obrigada! <em>Recebi o seu pedido.</em></h1>'
-        . '<p>A Júlia responde por email, normalmente em poucos dias. Se for urgente, envie também uma mensagem no Instagram.</p>'
+        . ($ref ? '<p class="quote-ref">Referência do pedido: <strong>' . $e($ref) . '</strong></p>' : '')
+        . '<p>A Júlia responde por email. Se for urgente, envie também uma mensagem no Instagram e indique a referência.</p>'
         . '<p class="svc-actions"><a class="contact-button" href="' . $e(SITE_DM) . '">Mensagem no Instagram <span>↗</span></a><a class="text-link" href="/">Voltar ao início <span>↗</span></a></p></section>';
     echo layout_page(['title' => 'Pedido enviado — Júlia Pamplona', 'noindex' => true, 'path' => '/pedir-orcamento', 'body' => $body]);
     exit;
@@ -61,6 +69,17 @@ foreach (SITE_SERVICES as $k => $s) foreach ($s['packages'] as $pk) {
     if ($pk['id'] === ($values['pacote'] ?? '')) $packages = '<input type="hidden" name="pacote" value="' . $e($pk['id']) . '"><p class="quote-package">Pacote: <strong>' . $e($pk['name']) . '</strong></p>';
 }
 
+// The story the visitor came from, shown as the reference of the request.
+$storyBox = '';
+if (($values['historia'] ?? '') !== '') {
+    foreach (store_published_stories(site_portfolio()) as $st) if ($st['slug'] === $values['historia']) {
+        $storyBox = '<div class="quote-story"><img src="' . $e(site_abs((string)$st['resolved'][0]['image'])) . '" alt="">'
+            . '<div><span>História de referência</span><strong>' . $e($st['title']) . '</strong><small>' . $e(SITE_SERVICES[$st['service']]['name'] ?? '') . ($st['place'] ? ' · ' . $e($st['place']) : '') . '</small>'
+            . '<label class="quote-story-off"><input type="checkbox" name="historia" value="' . $e($st['slug']) . '" checked> Usar como referência</label></div></div>';
+    }
+}
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') stats_hit('/pedir-orcamento');
+
 $body = '<section class="doc-body section-pad quote"><p class="eyebrow"><span class="eyebrow-star">✳</span> Orçamentos</p>'
     . '<h1>Pedir <em>orçamento.</em></h1>'
     . '<p class="quote-lead">Conte o que precisa — o tipo de sessão, o local e a data — e a Júlia responde por email com uma proposta à medida, sem compromisso.</p>'
@@ -69,7 +88,8 @@ $body = '<section class="doc-body section-pad quote"><p class="eyebrow"><span cl
     . '<form class="quote-form" method="post" action="/pedir-orcamento" novalidate>'
     . '<input type="hidden" name="t" value="' . $e(leads_form_token()) . '">'
     . '<label class="hp" aria-hidden="true">Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label>'
-    . $packages
+    . '<input type="hidden" name="origem" value="' . $v('origem') . '">'
+    . $storyBox . $packages
     . '<label class="field"><span>Tipo de fotografia *</span><select name="servico" required' . $aria('servico') . '>' . $options . '</select>' . $err('servico') . '</label>'
     . '<div class="field-row"><label class="field"><span>Nome *</span><input name="nome" required autocomplete="name" value="' . $v('nome') . '"' . $aria('nome') . '>' . $err('nome') . '</label>'
     . '<label class="field"><span>Email *</span><input type="email" name="email" required autocomplete="email" inputmode="email" value="' . $v('email') . '"' . $aria('email') . '>' . $err('email') . '</label></div>'

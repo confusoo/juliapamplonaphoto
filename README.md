@@ -63,3 +63,16 @@ Pré-visualizar localmente: `PAINEL_DATA=/tmp/painel php -S localhost:8000` e ab
 - Preços "a partir de": no Painel, separador **Pedidos → Preços dos pacotes**. Em branco aparece "Preço sob orçamento".
 - Formulário: `/pedir-orcamento` (`orcamento.php`). Os pedidos ficam em `painel-data/leads.json` (fora do site público) e aparecem no Painel em **Pedidos**. Para os receber também por email, escreve o endereço em **Pedidos → Email para os pedidos**.
 - Proteção contra spam: campo escondido, tempo mínimo de preenchimento e limite de 5 pedidos por hora por endereço (o endereço IP não é guardado).
+
+## Histórias
+
+- Uma história junta várias fotografias do portefólio numa sessão com link próprio: `/historias/{endereço}` (`historia.php`), com o índice em `/historias`.
+- No Painel, separador **Histórias**: título, endereço, serviço, local, texto, nota em destaque e as fotografias pela ordem (a primeira é a capa). Só aparece no site quando está marcada como publicada.
+- No site, as fotografias de uma história publicada abrem-na, com uma transição em que a foto cresce até à capa (onde o navegador suporta; com "reduzir movimento" o link abre normalmente). O botão "Quero uma sessão assim" leva a história como referência para o pedido de orçamento.
+- O menu e o botão "Ver histórias" da capa só aparecem quando existe pelo menos uma história publicada.
+
+## Números
+
+- Em **Pedidos → Números**: páginas vistas, formulário aberto, pedidos enviados e marcados nos últimos 30 dias, e de onde chegam as visitas. Só totais, sem cookies e sem guardar IP (`admin/lib/stats.php`, ficheiro `painel-data/stats.json`).
+- Para medir uma publicação, usa um link marcado, por exemplo `https://juliapamplonaphoto.com/?ref=instagram-bio`.
+- Em cada pedido podes registar o valor orçado; a origem e a história de referência ficam guardadas automaticamente.

@@ -162,9 +162,10 @@
     }
     return button;
   };
-  const makeCard = (project, categories) => {
-    const card = document.createElement('button');
-    card.type = 'button';
+  const makeCard = (project, categories, storyOf = new Map()) => {
+    const story = storyOf.get(project.id);
+    const card = document.createElement(story ? 'a' : 'button');
+    if (story) { card.href = `/historias/${story}`; card.dataset.story = story; } else card.type = 'button';
     card.className = `photo-card reveal${project.layout === 'tall' ? ' card-tall' : ''}${project.layout === 'wide' ? ' card-wide' : ''}`;
     card.dataset.category = project.category;
     card.dataset.title = project.title;
@@ -193,6 +194,12 @@
     open.setAttribute('aria-hidden', 'true');
     open.textContent = '↗';
     card.append(image, overlay, open);
+    if (story) {
+      const tag = document.createElement('span');
+      tag.className = 'photo-story-tag';
+      tag.textContent = 'História';
+      card.append(tag);
+    }
     return card;
   };
 
@@ -345,9 +352,12 @@
     data.projects = data.projects.filter(project => project.visible !== false);
     const categories = new Map(data.categories.map(category => [category.id, category.label]));
     filterRow.replaceChildren(makeFilter('all', 'Tudo', data.projects.length), ...data.categories.map(category => makeFilter(category.id, category.label)));
-    gallery.replaceChildren(...data.projects.map(project => makeCard(project, categories)));
+    const storyOf = new Map();
+    (data.stories || []).forEach(story => (story.photos || []).forEach(id => { if (!storyOf.has(id)) storyOf.set(id, story.slug); }));
+    gallery.replaceChildren(...data.projects.map(project => makeCard(project, categories, storyOf)));
     allCards = [...gallery.querySelectorAll('.photo-card')];
-    allCards.forEach((card, index) => card.addEventListener('click', () => openPhoto(visibleCards.indexOf(card))));
+    // Photos that belong to a story open it (a normal link); the others open the lightbox.
+    allCards.forEach(card => { if (!card.dataset.story) card.addEventListener('click', () => openPhoto(visibleCards.indexOf(card))); });
     filterRow.querySelectorAll('.filter').forEach(button => button.addEventListener('click', () => applyFilter(button.dataset.filter, { animate: true })));
     observeReveals(gallery);
     applyFilter(activeFilter);

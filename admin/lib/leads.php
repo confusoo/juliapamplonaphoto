@@ -93,6 +93,8 @@ function leads_validate(array $in, array $services): array {
         'date' => leads_clean((string)($in['data'] ?? ''), 80),
         'dishes' => leads_clean((string)($in['pratos'] ?? ''), 20),
         'message' => leads_clean((string)($in['mensagem'] ?? ''), 3000, true),
+        'story' => preg_match('/^[a-z0-9-]{1,60}$/', (string)($in['historia'] ?? '')) ? (string)$in['historia'] : '',
+        'source' => substr(preg_replace('#[^a-z0-9:/._-]#', '', strtolower((string)($in['origem'] ?? ''))), 0, 80),
     ];
     $errors = [];
     if (mb_strlen($lead['name']) < 2) $errors['nome'] = 'Indique o seu nome.';
@@ -125,6 +127,22 @@ function leads_set_status(string $id, string $status): bool {
     });
 }
 
+/** Amount quoted to the client (whole euros; empty clears it). */
+function leads_set_quote(string $id, $amount): bool {
+    $amount = is_string($amount) ? trim($amount) : $amount;
+    if ($amount !== '' && $amount !== null && (!is_numeric($amount) || (int)$amount != $amount || (int)$amount < 0 || (int)$amount > 1000000)) return false;
+    return leads_locked('leads.json', [], function (&$list) use ($id, $amount) {
+        foreach ($list as &$l) if (($l['id'] ?? '') === $id) {
+            if ($amount === '' || $amount === null) unset($l['quote']); else $l['quote'] = (int)$amount;
+            return true;
+        }
+        return false;
+    });
+}
+
+/** Short reference shown to the visitor after sending, e.g. "JP-4K7Q2". */
+function leads_reference(string $id): string { return 'JP-' . strtoupper(substr($id, -5)); }
+
 function leads_delete(string $id): bool {
     return leads_locked('leads.json', [], function (&$list) use ($id) {
         $before = count($list);
@@ -150,6 +168,9 @@ function leads_notify(array $lead, string $serviceName): bool {
         'Nome' => $lead['name'], 'Email' => $lead['email'], 'Telefone' => $lead['phone'], 'Serviço' => $serviceName,
         'Pacote' => $lead['package'], 'Negócio / marca' => $lead['business'], 'Local' => $lead['place'], 'Data' => $lead['date'],
         'Pratos (aprox.)' => $lead['dishes'],
+        'História de referência' => $lead['story'] ? SITE_URL . '/historias/' . $lead['story'] : '',
+        'Origem' => $lead['source'],
+        'Referência' => leads_reference($lead['id']),
     ];
     $text = "Novo pedido de orçamento no site.\n\n";
     foreach ($rows as $k => $v) if ($v !== '') $text .= "$k: $v\n";

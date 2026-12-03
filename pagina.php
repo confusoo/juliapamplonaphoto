@@ -2,6 +2,7 @@
 // /sobre and /contacto: standalone pages made from the home page's own sections,
 // so they always carry the texts edited in the Painel.
 require_once __DIR__ . '/admin/lib/layout.php';
+require_once __DIR__ . '/admin/lib/stats.php';
 
 const SITE_PAGES = [
     'sobre' => [
@@ -24,6 +25,7 @@ const SITE_PAGES = [
 
 $slug = (string)($_GET['p'] ?? '');
 if (!isset(SITE_PAGES[$slug])) { http_response_code(404); $slug = ''; }
+if ($slug) stats_hit('/' . $slug);
 
 function page_section_html(DOMDocument $doc, string $id): string {
     $xp = new DOMXPath($doc);

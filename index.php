@@ -3,6 +3,8 @@
 // structured data already in the HTML, so search engines and AI answers see the
 // real content without running JavaScript. index.html is the template (and fallback).
 require_once __DIR__ . '/admin/lib/site.php';
+require_once __DIR__ . '/admin/lib/stats.php';
+stats_hit('/');
 
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-cache, must-revalidate');

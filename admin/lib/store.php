@@ -111,6 +111,8 @@ function store_mutate(array &$p, string $op, array $args): array {
     if ($op === 'undo_feature') return store_undo_feature($p, (string)($args['which'] ?? ''));
     if ($op === 'copy') return store_set_copy($p, $args);
     if ($op === 'prices') return store_set_prices($p, $args);
+    if ($op === 'story_save') return store_story_save($p, $args);
+    if ($op === 'story_delete') return store_story_delete($p, (string)($args['slug'] ?? ''));
     $id = $args['id'] ?? null;
     if (!is_string($id) || !preg_match(STORE_ID_PATTERN, $id)) return [422, 'invalid id'];
     $i = store_index($p, $id);
@@ -287,4 +289,82 @@ function store_set_prices(array &$p, array $args): array {
     }
     if ($prices) $p['prices'] = $prices; else unset($p['prices']);
     return [200, null];
+}
+
+const STORE_STORY_SLUG = '/^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$/';
+const STORE_STORY_MAX_PHOTOS = 40;
+
+/** "Andréia & Sérgio — Fonte da Telha" -> "andreia-sergio-fonte-da-telha" */
+function store_slugify(string $text): string {
+    $t = mb_strtolower($text, 'UTF-8');
+    $t = strtr($t, ['á'=>'a','à'=>'a','â'=>'a','ã'=>'a','ä'=>'a','é'=>'e','è'=>'e','ê'=>'e','ë'=>'e','í'=>'i','ì'=>'i','î'=>'i','ï'=>'i',
+        'ó'=>'o','ò'=>'o','ô'=>'o','õ'=>'o','ö'=>'o','ú'=>'u','ù'=>'u','û'=>'u','ü'=>'u','ç'=>'c','ñ'=>'n']);
+    $t = trim((string)preg_replace('/[^a-z0-9]+/', '-', $t), '-');
+    return substr($t, 0, 60) ?: 'historia';
+}
+
+/**
+ * Create or update a story. args: slug (existing, optional), title, service, place, intro, note,
+ * photos (ordered project ids), published, previous (slug being edited, when the slug changes).
+ */
+function store_story_save(array &$p, array $args): array {
+    require_once __DIR__ . '/services.php';
+    $title = store_clean_text($args['title'] ?? '', 120);
+    if ($title === '') return [422, 'missing title'];
+    $slug = (string)($args['slug'] ?? '') ?: store_slugify($title);
+    if (!preg_match(STORE_STORY_SLUG, $slug)) return [422, 'invalid slug'];
+    $service = (string)($args['service'] ?? '');
+    if (!isset(SITE_SERVICES[$service])) return [422, 'invalid service'];
+    $ids = array_column($p['projects'], 'id');
+    $photos = [];
+    foreach ((array)($args['photos'] ?? []) as $id) {
+        if (is_string($id) && in_array($id, $ids, true) && !in_array($id, $photos, true)) $photos[] = $id;
+    }
+    if (!$photos) return [422, 'no photos'];
+    if (count($photos) > STORE_STORY_MAX_PHOTOS) return [422, 'too many photos'];
+    $intro = mb_substr(trim(str_replace("\r", '', (string)($args['intro'] ?? ''))), 0, 1500);
+    $intro = (string)preg_replace('/[\x00-\x09\x0B-\x1F\x7F]+/u', ' ', $intro);
+    $story = [
+        'slug' => $slug,
+        'title' => $title,
+        'service' => $service,
+        'place' => store_clean_text($args['place'] ?? '', 120),
+        'intro' => $intro,
+        'note' => store_clean_text($args['note'] ?? '', 400),
+        'photos' => $photos,
+        'published' => !empty($args['published']),
+        'updated' => gmdate('c'),
+    ];
+    $stories = is_array($p['stories'] ?? null) ? array_values($p['stories']) : [];
+    $previous = (string)($args['previous'] ?? '');
+    $at = -1;
+    foreach ($stories as $i => $st) {
+        if ($previous !== '' && ($st['slug'] ?? '') === $previous) $at = $i;
+        elseif (($st['slug'] ?? '') === $slug) return [409, 'slug taken'];   // a new story, or a rename onto another
+    }
+    if ($previous !== '' && $at < 0) return [404, 'not found'];
+    if ($at >= 0) $stories[$at] = $story; else array_unshift($stories, $story);
+    $p['stories'] = $stories;
+    return [200, null];
+}
+
+function store_story_delete(array &$p, string $slug): array {
+    $stories = is_array($p['stories'] ?? null) ? $p['stories'] : [];
+    $left = array_values(array_filter($stories, fn($st) => ($st['slug'] ?? '') !== $slug));
+    if (count($left) === count($stories)) return [404, 'not found'];
+    if ($left) $p['stories'] = $left; else unset($p['stories']);
+    return [200, null];
+}
+
+/** Published stories with their photos resolved (missing or hidden photos skipped). */
+function store_published_stories(array $p): array {
+    $byId = [];
+    foreach ($p['projects'] as $proj) if (($proj['visible'] ?? true) !== false) $byId[$proj['id']] = $proj;
+    $out = [];
+    foreach ((array)($p['stories'] ?? []) as $st) {
+        if (empty($st['published'])) continue;
+        $photos = array_values(array_filter(array_map(fn($id) => $byId[$id] ?? null, (array)($st['photos'] ?? []))));
+        if ($photos) $out[] = $st + ['resolved' => $photos];
+    }
+    return $out;
 }

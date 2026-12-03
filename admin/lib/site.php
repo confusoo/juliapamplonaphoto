@@ -168,6 +168,7 @@ function site_info(?DOMDocument $doc = null): array {
         ],
         'profiles' => [$insta ? $insta->getAttribute('href') : SITE_INSTAGRAM, SITE_BEHANCE, SITE_LINKEDIN],
         'servicePages' => site_service_pages(),
+        'stories' => array_map(fn($st) => ['title' => $st['title'], 'place' => $st['place'], 'url' => SITE_URL . '/historias/' . $st['slug'], 'photos' => count($st['resolved'])], store_published_stories($portfolio)),
         'quoteForm' => SITE_URL . '/pedir-orcamento',
         'pages' => [
             'home' => SITE_URL . '/', 'about' => SITE_URL . '/sobre', 'contact' => SITE_URL . '/contacto', 'quote' => SITE_URL . '/pedir-orcamento',
@@ -383,14 +384,32 @@ function site_home_html(): string {
     $ld = $xp->query("//script[@type='application/ld+json']")->item(0);
     if ($ld) $ld->appendChild($doc->createTextNode(site_json(site_jsonld($portfolio))));
 
+    // Stories: gallery photos that belong to one open it; the nav and hero point to them.
+    $storyOf = [];
+    $stories = store_published_stories($portfolio);
+    foreach ($stories as $st) foreach ($st['resolved'] as $proj) $storyOf[$proj['id']] ??= $st['slug'];
+    if (!$stories) {
+        foreach (iterator_to_array($xp->query('//a[@data-stories-link]')) as $a) $a->parentNode->removeChild($a);
+    } else {
+        $cta = $xp->query("//a[contains(concat(' ',@class,' '),' hero-cta-stories ')]")->item(0);
+        if ($cta && empty($portfolio['pageCopy']['.hero-cta-stories'])) {
+            $cta->setAttribute('href', '/historias');
+            $cta->firstChild->nodeValue = 'Ver histórias ';
+            $keep = $xp->query('.//*[@data-keep]', $cta)->item(0);
+            if ($keep) $keep->nodeValue = '↗';
+        }
+    }
+
     // Gallery cards in the HTML itself (script.js rebuilds them with the same markup).
     $gallery = $xp->query("//*[@id='gallery']")->item(0);
     if ($gallery) {
         $labels = array_column($portfolio['categories'] ?? [], 'label', 'id');
         foreach ($portfolio['projects'] ?? [] as $i => $p) {
             if (($p['visible'] ?? true) === false) continue;
-            $card = $doc->createElement('button');
-            $card->setAttribute('type', 'button');
+            $story = $storyOf[$p['id'] ?? ''] ?? null;
+            $card = $doc->createElement($story ? 'a' : 'button');
+            if ($story) { $card->setAttribute('href', '/historias/' . $story); $card->setAttribute('data-story', $story); }
+            else $card->setAttribute('type', 'button');
             $card->setAttribute('class', 'photo-card reveal' . (($p['layout'] ?? '') === 'tall' ? ' card-tall' : '') . (($p['layout'] ?? '') === 'wide' ? ' card-wide' : ''));
             $card->setAttribute('aria-label', ($p['title'] ?? '') . ', ' . ($labels[$p['category'] ?? ''] ?? ''));
             $img = $doc->createElement('img');
@@ -404,6 +423,11 @@ function site_home_html(): string {
             $overlay->appendChild($doc->createElement('small'))->appendChild($doc->createTextNode((string)($p['note'] ?? '')));
             $card->appendChild($img);
             $card->appendChild($overlay);
+            if ($story) {
+                $tag = $doc->createElement('span', 'História');
+                $tag->setAttribute('class', 'photo-story-tag');
+                $card->appendChild($tag);
+            }
             $gallery->appendChild($card);
         }
     }

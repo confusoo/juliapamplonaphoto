@@ -8,6 +8,7 @@ if (preg_match('#^/(sobre|contacto)/?$#', $path, $m)) { $_GET['p'] = $m[1]; requ
 if (preg_match('#^/termos/?$#', $path)) { header('Content-Type: text/html; charset=utf-8'); readfile($root . '/termos.html'); return true; }
 $svc = ['/fotografia-restaurantes' => 'restaurantes', '/casamentos-e-casais' => 'casais', '/retratos' => 'retratos', '/identidade-visual' => 'visual'];
 if (isset($svc[rtrim($path, '/')])) { $_GET['s'] = $svc[rtrim($path, '/')]; require $root . '/servico.php'; return true; }
+if (preg_match('#^/historias(?:/([a-z0-9-]{1,60}))?/?$#', $path, $m)) { if (!empty($m[1])) $_GET['s'] = $m[1]; require $root . '/historia.php'; return true; }
 if (preg_match('#^/pedir-orcamento/?$#', $path)) { require $root . '/orcamento.php'; return true; }
 if (preg_match('#^/mcp/?$#', $path)) { require $root . '/mcp.php'; return true; }
 if ($path === '/sitemap.xml') { require $root . '/sitemap.php'; return true; }

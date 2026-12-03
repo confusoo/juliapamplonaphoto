@@ -1,6 +1,7 @@
 <?php
 // One service page: /fotografia-restaurantes, /casamentos-e-casais, /retratos, /identidade-visual.
 require_once __DIR__ . '/admin/lib/layout.php';
+require_once __DIR__ . '/admin/lib/stats.php';
 
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-cache, max-age=0');
@@ -15,6 +16,7 @@ if (!isset(SITE_SERVICES[$slug])) {
 }
 
 $s = SITE_SERVICES[$slug];
+stats_hit($s['path']);
 $e = 'layout_e';
 $url = services_url($slug);
 $portfolio = site_portfolio();

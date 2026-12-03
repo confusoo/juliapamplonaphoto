@@ -37,6 +37,7 @@ function layout_page(array $o): string {
         . '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
         . '<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap" rel="stylesheet">'
         . '<link rel="stylesheet" href="/styles.css?v=' . $v . '">';
+    $o['scripts'] = array_merge(['/story-transition.js'], $o['scripts'] ?? []);
     foreach ($o['scripts'] ?? [] as $src) $head .= '<script defer src="' . $e($src) . '?v=' . $v . '"></script>';
 
     $services = '';
@@ -44,7 +45,7 @@ function layout_page(array $o): string {
 
     return "<!doctype html>\n<html lang=\"pt-PT\">\n<head>" . $head . "</head>\n<body class=\"doc\">\n"
         . '<header class="doc-top"><a class="wordmark" href="/" aria-label="Júlia Pamplona, início">j<span>/</span>p<span class="wordmark-dot">.</span></a>'
-        . '<nav aria-label="Páginas"><a href="/">Início</a><a href="/fotografia-restaurantes"' . $cur('/fotografia-restaurantes') . '>Restaurantes</a>'
+        . '<nav aria-label="Páginas"><a href="/">Início</a>' . (layout_has_stories() ? '<a href="/historias"' . $cur('/historias') . '>Histórias</a>' : '') . '<a href="/fotografia-restaurantes"' . $cur('/fotografia-restaurantes') . '>Restaurantes</a>'
         . '<a href="/sobre"' . $cur('/sobre') . '>Sobre</a><a href="/contacto"' . $cur('/contacto') . '>Contacto</a>'
         . '<a class="doc-cta" href="/pedir-orcamento"' . $cur('/pedir-orcamento') . '>Pedir orçamento</a></nav></header>' . "\n"
         . "<main>\n" . $o['body'] . "\n</main>\n"
@@ -55,6 +56,11 @@ function layout_page(array $o): string {
         . '<nav class="footer-links" aria-label="Informação"><a href="/sobre"' . $cur('/sobre') . '>Sobre</a><a href="/contacto"' . $cur('/contacto') . '>Contacto</a><a href="/pedir-orcamento"' . $cur('/pedir-orcamento') . '>Pedir orçamento</a><a href="/termos">Termos e privacidade</a></nav>'
         . '<small>© ' . date('Y') . ' Júlia Pamplona</small></footer>'
         . "\n</body>\n</html>\n";
+}
+
+function layout_has_stories(): bool {
+    static $has = null;
+    return $has ??= (bool)store_published_stories(site_portfolio());
 }
 
 function layout_breadcrumb(string $name, string $url): array {

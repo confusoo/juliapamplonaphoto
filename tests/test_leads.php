@@ -111,3 +111,76 @@ function test_services_have_unique_package_ids_and_paths() {
     eq(count($paths), count(array_unique($paths)));
     foreach (SITE_SERVICES as $s) ok(mb_strlen($s['description']) <= 200, $s['name'] . ': meta description short enough');
 }
+
+function story_args(array $extra = []): array {
+    return $extra + ['title' => 'Rita & João — Fonte da Telha', 'service' => 'casais', 'place' => 'Fonte da Telha', 'intro' => "Uma tarde.\n\nDepois o mar.", 'photos' => ['onde-a-luz', 'perto-sem-pressa', 'nao-existe', 'onde-a-luz'], 'published' => true];
+}
+
+function test_story_save_slugifies_and_cleans_photos() {
+    $r = store_apply('story_save', story_args());
+    eq($r['status'], 200);
+    $st = $r['portfolio']['stories'][0];
+    eq($st['slug'], 'rita-joao-fonte-da-telha');
+    eq($st['photos'], ['onde-a-luz', 'perto-sem-pressa'], 'unknown and repeated photos dropped');
+    ok(str_contains($st['intro'], "\n\n"), 'paragraphs kept');
+}
+
+function test_story_validation() {
+    eq(store_apply('story_save', story_args(['title' => '']))['status'], 422);
+    eq(store_apply('story_save', story_args(['service' => 'nada']))['status'], 422);
+    eq(store_apply('story_save', story_args(['photos' => ['nao-existe']]))['status'], 422);
+    eq(store_apply('story_save', story_args(['slug' => 'Mau Slug!']))['status'], 422);
+    store_apply('story_save', story_args());
+    eq(store_apply('story_save', story_args(['title' => 'Outra', 'slug' => 'rita-joao-fonte-da-telha']))['status'], 409, 'slug taken');
+}
+
+function test_story_edit_rename_and_delete() {
+    store_apply('story_save', story_args());
+    $r = store_apply('story_save', story_args(['slug' => 'rita-e-joao', 'previous' => 'rita-joao-fonte-da-telha']));
+    eq(array_column($r['portfolio']['stories'], 'slug'), ['rita-e-joao']);
+    eq(store_apply('story_delete', ['slug' => 'rita-e-joao'])['status'], 200);
+    ok(!isset(store_read()['stories']), 'empty list removed');
+}
+
+function test_story_drafts_and_hidden_photos_not_public() {
+    store_apply('story_save', story_args(['published' => false]));
+    eq(store_published_stories(store_read()), []);
+    store_apply('story_save', story_args(['title' => 'Publicada', 'photos' => ['onde-a-luz', 'perto-sem-pressa']]));
+    store_apply('toggle', ['id' => 'onde-a-luz']);
+    $pub = store_published_stories(store_read());
+    eq(count($pub), 1);
+    eq(array_column($pub[0]['resolved'], 'id'), ['perto-sem-pressa'], 'hidden photo skipped');
+    if (!defined('PAINEL_NO_RUN')) define('PAINEL_NO_RUN', true);
+    require_once __DIR__ . '/../content.php';
+    $public = json_decode(content_json(), true);
+    eq(array_column($public['stories'], 'slug'), ['publicada'], 'drafts not in content.php');
+}
+
+function test_leads_quote_and_reference() {
+    [$lead] = leads_validate(good_form(['historia' => 'rita-e-joao', 'origem' => '/historias/rita-e-joao']), lead_services());
+    eq($lead['story'], 'rita-e-joao');
+    $a = leads_add($lead);
+    ok(leads_set_quote($a['id'], '450'));
+    eq(leads_list()[0]['quote'], 450);
+    ok(!leads_set_quote($a['id'], '4,5'), 'not a whole number');
+    ok(leads_set_quote($a['id'], ''));
+    ok(!isset(leads_list()[0]['quote']), 'cleared');
+    ok(preg_match('/^JP-[A-Z0-9]{5}$/', leads_reference($a['id'])) === 1);
+}
+
+function test_stats_counts_and_sources() {
+    require_once __DIR__ . '/../admin/lib/stats.php';
+    eq(stats_source(['ref' => 'Instagram-Bio'], '', 'juliapamplonaphoto.com'), 'tag:instagram-bio');
+    eq(stats_source([], 'https://l.instagram.com/?u=x', 'juliapamplonaphoto.com'), 'instagram');
+    eq(stats_source([], 'https://www.google.pt/', 'juliapamplonaphoto.com'), 'google');
+    eq(stats_source([], '', 'juliapamplonaphoto.com'), 'direto');
+    $now = 2000000000;
+    stats_record('/', null, 'instagram', $now);
+    stats_record('/fotografia-restaurantes', null, null, $now);
+    stats_record('/pedir-orcamento', 'pedido', null, $now);
+    stats_record('/', null, 'google', $now - 40 * 86400);
+    $sum = stats_summary(30, $now);
+    eq($sum['views'], 2);
+    eq($sum['sources'], ['instagram' => 1]);
+    eq($sum['events'], ['pedido' => 1]);
+}

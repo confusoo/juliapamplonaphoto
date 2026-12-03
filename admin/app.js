@@ -433,13 +433,20 @@
   let listEl;
   function renderMain() {
     document.title = 'Painel — Júlia Pamplona';
-    const tab = ['textos', 'pedidos'].includes(sessionStorage.getItem('painel:tab')) ? sessionStorage.getItem('painel:tab') : 'fotos';
+    const tab = ['textos', 'pedidos', 'historias'].includes(sessionStorage.getItem('painel:tab')) ? sessionStorage.getItem('painel:tab') : 'fotos';
     const tabs = h('nav', { class: 'tabs', 'aria-label': 'Secções do painel' },
-      ...[['fotos', 'Fotografias'], ['pedidos', 'Pedidos'], ['textos', 'Textos']].map(([id, label]) =>
+      ...[['fotos', 'Fotos'], ['historias', 'Histórias'], ['pedidos', 'Pedidos'], ['textos', 'Textos']].map(([id, label]) =>
         h('button', { type: 'button', 'aria-pressed': String(tab === id), onclick: () => { sessionStorage.setItem('painel:tab', id); renderMain(); } }, label)));
     const header = h('header', { class: 'top' },
       h('div', { class: 'title' }, brand(), h('strong', {}, 'Painel')),
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Menu', onclick: openMenu }, '⋯'));
+    if (tab === 'historias') {
+      listEl = null;
+      const storiesEl = h('main', { class: 'list texts stories' });
+      app.replaceChildren(header, tabs, storiesEl);
+      renderStories(storiesEl);
+      return;
+    }
     if (tab === 'pedidos') {
       listEl = null;
       const leadsEl = h('main', { class: 'list texts leads' }, h('p', { class: 'empty' }, 'A carregar os pedidos…'));
@@ -461,6 +468,97 @@
         h('label', { class: 'add' }, picker, '＋ Adicionar fotos'),
         listEl));
     renderList();
+  }
+
+  // ---------- stories ----------
+  const SERVICES = [['restaurantes', 'Restaurantes'], ['casais', 'Casamentos e casais'], ['retratos', 'Retratos'], ['visual', 'Identidade visual']];
+  const slugify = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'historia';
+
+  function renderStories(root, editing = null) {
+    const stories = state.portfolio.stories || [];
+    if (editing) { root.replaceChildren(storyEditor(root, editing === true ? null : editing)); window.scrollTo(0, 0); return; }
+    root.replaceChildren(
+      h('div', { class: 'tips' },
+        h('p', {}, 'Uma história é uma sessão contada em várias fotografias, com o seu próprio link. No site, as fotos de uma história publicada abrem-na.'),
+        h('button', { type: 'button', class: 'btn btn-lime', onclick: () => renderStories(root, true) }, '＋ Nova história')),
+      ...(stories.length ? stories.map(st => {
+        const cover = state.portfolio.projects.find(p => p.id === st.photos[0]);
+        return h('button', { type: 'button', class: 'card story-row', onclick: () => renderStories(root, st) },
+          h('span', { class: 'thumb' }, thumb(cover?.image)),
+          h('span', { class: 'body' },
+            h('span', { class: 't' }, st.title),
+            h('span', { class: 'c' }, h('span', { class: `tag ${st.published ? 'feat' : ''}` }, st.published ? 'Publicada' : 'Rascunho'), `${st.photos.length} fotos${st.place ? ' · ' + st.place : ''}`)));
+      }) : [h('p', { class: 'empty' }, 'Ainda não há histórias.')]));
+  }
+
+  function storyEditor(root, story) {
+    const isNew = !story;
+    const draft = story ? { ...story, photos: [...story.photos] } : { title: '', slug: '', service: 'casais', place: '', intro: '', note: '', photos: [], published: false };
+    let slugTouched = !isNew;
+    const err = h('p', { class: 'form-error', role: 'alert' });
+    const field = (label, input, hint) => h('label', { class: 'tf' }, h('span', { class: 'tf-head' }, h('span', {}, label)), input, hint ? h('span', { class: 'hint' }, hint) : null);
+    const title = h('input', { type: 'text', value: draft.title, maxlength: 120, placeholder: 'Ex.: Rita & João — Fonte da Telha' });
+    const slug = h('input', { type: 'text', value: draft.slug, maxlength: 60, autocapitalize: 'off', spellcheck: 'false' });
+    title.addEventListener('input', () => { if (!slugTouched) slug.value = slugify(title.value); });
+    slug.addEventListener('input', () => { slugTouched = true; });
+    const service = h('select', {}, ...SERVICES.map(([id, label]) => h('option', { value: id, selected: draft.service === id }, label)));
+    const place = h('input', { type: 'text', value: draft.place, maxlength: 120, placeholder: 'Ex.: Costa da Caparica' });
+    const intro = h('textarea', { rows: 5, maxlength: 1500, placeholder: 'Duas ou três frases sobre a sessão: quem, onde, o que tornou o dia especial.' }, draft.intro);
+    const note = h('textarea', { rows: 2, maxlength: 400, placeholder: 'Opcional: uma nota curta da Júlia, em destaque.' }, draft.note);
+    const published = h('input', { type: 'checkbox', checked: draft.published });
+
+    const grid = h('div', { class: 'story-picker' });
+    const drawPicker = () => {
+      grid.replaceChildren(...state.portfolio.projects.filter(p => p.visible !== false).map(p => {
+        const n = draft.photos.indexOf(p.id);
+        return h('button', { type: 'button', class: `pick ${n >= 0 ? 'on' : ''}`, 'aria-pressed': String(n >= 0), 'aria-label': `${p.title}${n >= 0 ? `, ${n + 1}.ª` : ''}`,
+          onclick: () => { if (n >= 0) draft.photos.splice(n, 1); else draft.photos.push(p.id); drawPicker(); } },
+          thumb(p.image), n >= 0 ? h('span', { class: 'pick-n' }, n === 0 ? 'Capa' : String(n + 1)) : null);
+      }));
+    };
+    drawPicker();
+
+    const saveBtn = h('button', { type: 'button', class: 'btn btn-ink' }, 'Guardar');
+    saveBtn.addEventListener('click', async () => {
+      const body = { title: title.value.trim(), slug: slugify(slug.value || title.value), service: service.value, place: place.value.trim(),
+        intro: intro.value, note: note.value.trim(), photos: draft.photos, published: published.checked, previous: story?.slug || '' };
+      if (!body.title) { err.textContent = 'Dá um título à história.'; return; }
+      if (!body.photos.length) { err.textContent = 'Escolhe pelo menos uma fotografia (a primeira é a capa).'; return; }
+      saveBtn.disabled = true;
+      try {
+        const r = await api('story_save', body);
+        state.portfolio = r.portfolio;
+        status(body.published ? 'História publicada' : 'Rascunho guardado');
+        renderStories(root);
+      } catch (ex) {
+        const why = { 'slug taken': 'Já existe uma história com este endereço.', 'invalid slug': 'O endereço só pode ter letras, números e hífenes.' }[ex.data?.error];
+        err.textContent = why || 'Não foi possível guardar. Tenta de novo.';
+      } finally { saveBtn.disabled = false; }
+    });
+    const del = isNew ? null : h('button', { type: 'button', class: 'reset', onclick: async () => {
+      if (!confirm(`Apagar a história "${story.title}"? As fotografias ficam no portefólio.`)) return;
+      try { const r = await api('story_delete', { slug: story.slug }); state.portfolio = r.portfolio; status('História apagada'); renderStories(root); }
+      catch { status('Não foi possível apagar.', 'err', { ms: 4000 }); }
+    } }, 'Apagar história');
+
+    return h('div', { class: 'story-edit' },
+      h('button', { type: 'button', class: 'btn btn-ghost back', onclick: () => renderStories(root) }, '← Histórias'),
+      h('div', { class: 'tgroup' },
+        field('Título', title),
+        field('Endereço', slug, 'juliapamplonaphoto.com/historias/…'),
+        field('Serviço', service),
+        field('Local', place),
+        field('Texto', intro, 'Uma linha em branco separa parágrafos.'),
+        field('Nota em destaque', note),
+        h('div', { class: 'tf' },
+          h('div', { class: 'tf-head' }, h('span', {}, `Fotografias (${draft.photos.length})`)),
+          h('p', { class: 'hint' }, 'Toca pela ordem em que devem aparecer. A primeira é a capa.'),
+          grid),
+        h('label', { class: 'tf check-row' }, published, h('span', {}, 'Publicar no site')),
+        h('p', { class: 'hint pad' }, 'Antes de publicar nomes de clientes ou fotos de um negócio, confirma que têm autorização.')),
+      err,
+      h('div', { class: 'story-actions' }, saveBtn, del,
+        story?.published ? h('a', { class: 'btn btn-ghost', href: `/historias/${story.slug}`, target: '_blank', rel: 'noopener' }, '↗ Ver') : null));
   }
 
   // ---------- quote requests and prices ----------
@@ -486,7 +584,11 @@
       const facts = [
         ['Telefone', lead.phone && h('a', { href: `tel:${lead.phone.replace(/[^0-9+]/g, '')}` }, lead.phone)],
         ['Pacote', pkg], ['Negócio', lead.business], ['Local', lead.place], ['Data', lead.date], ['Pratos', lead.dishes],
+        ['História', lead.story && h('a', { href: `/historias/${lead.story}`, target: '_blank', rel: 'noopener' }, data.storyTitles[lead.story] || lead.story)],
+        ['Origem', lead.source],
       ].filter(([, v]) => v);
+      const quote = h('input', { type: 'number', inputmode: 'numeric', min: '0', step: '1', value: lead.quote ?? '', placeholder: '—', 'aria-label': 'Valor orçado em euros' });
+      quote.addEventListener('change', () => save('lead_quote', { id: lead.id, quote: quote.value.trim() }, 'Valor guardado'));
       const subject = encodeURIComponent(`O seu pedido de orçamento — ${data.services[lead.service] || 'Fotografia'}`);
       return h('details', { class: `tgroup lead ${lead.status === 'novo' ? 'is-new' : ''}` },
         h('summary', {},
@@ -498,6 +600,7 @@
           h('div', { class: 'lead-actions' },
             h('a', { class: 'btn btn-lime', href: `mailto:${lead.email}?subject=${subject}` }, '✉ Responder'),
             h('label', { class: 'lead-status' }, h('span', {}, 'Estado'), select)),
+          h('label', { class: 'lead-status lead-quote' }, h('span', {}, 'Valor orçado'), quote, h('span', {}, '€')),
           h('p', { class: 'hint' }, lead.email),
           h('button', { type: 'button', class: 'reset', onclick: () => {
             if (confirm(`Apagar o pedido de ${lead.name}? Não dá para desfazer.`)) save('lead_delete', { id: lead.id }, 'Pedido apagado');
@@ -535,6 +638,35 @@
         h('div', { class: 'tf' }, h('p', { class: 'hint' }, 'Aparece no site como “A partir de … €”. Em branco mostra “Preço sob orçamento”.'), ...rows));
     };
 
+    const statsBox = () => {
+      const st = data.stats || { pages: {}, sources: {}, events: {} };
+      const formViews = st.pages['/pedir-orcamento'] || 0;
+      const sent = st.events.pedido || 0;
+      const byService = {};
+      const booked = data.leads.filter(l => ['marcado', 'concluido'].includes(l.status));
+      data.leads.forEach(l => { byService[l.service] = (byService[l.service] || 0) + 1; });
+      const quoted = booked.reduce((sum, l) => sum + (l.quote || 0), 0);
+      const sourceName = k => k === 'direto' ? 'Direto ou desconhecido' : k.startsWith('tag:') ? `Link marcado: ${k.slice(4)}` : k;
+      const table = (rows, empty) => rows.length
+        ? h('dl', { class: 'lead-facts stats-table' }, ...rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, String(v))]))
+        : h('p', { class: 'hint' }, empty);
+      return h('details', { class: 'tgroup', open: true },
+        h('summary', {}, h('span', {}, 'Números'), h('span', { class: 'tag' }, '30 dias')),
+        h('div', { class: 'tf' },
+          h('div', { class: 'stats-kpis' },
+            h('p', {}, h('strong', {}, String(st.views || 0)), 'páginas vistas'),
+            h('p', {}, h('strong', {}, String(formViews)), 'abriram o formulário'),
+            h('p', {}, h('strong', {}, String(sent)), 'pedidos enviados'),
+            h('p', {}, h('strong', {}, String(booked.length)), `marcados${quoted ? ` · ${quoted.toLocaleString('pt-PT')} €` : ''}`)),
+          h('p', { class: 'price-group' }, 'Páginas mais vistas'),
+          table(Object.entries(st.pages || {}).slice(0, 8), 'Ainda sem visitas contadas.'),
+          h('p', { class: 'price-group' }, 'De onde chegam'),
+          table(Object.entries(st.sources || {}).map(([k, v]) => [sourceName(k), v]), 'Ainda sem dados.'),
+          h('p', { class: 'price-group' }, 'Pedidos por serviço (todos)'),
+          table(Object.entries(byService).map(([k, v]) => [data.services[k] || k, v]), 'Ainda sem pedidos.'),
+          h('p', { class: 'hint' }, 'Sem cookies e sem guardar quem visita: só totais. Para saber o que vem de cada publicação, usa links como juliapamplonaphoto.com/?ref=instagram-bio.')));
+    };
+
     function draw() {
       const fresh = data.leads.filter(l => l.status === 'novo').length;
       root.replaceChildren(
@@ -542,6 +674,7 @@
           h('p', {}, data.leads.length ? `${data.leads.length} pedido${data.leads.length > 1 ? 's' : ''}${fresh ? ` · ${fresh} novo${fresh > 1 ? 's' : ''}` : ''}` : 'Ainda não há pedidos. Chegam aqui pelo formulário do site.'),
           h('a', { class: 'btn btn-ghost', href: '/pedir-orcamento', target: '_blank', rel: 'noopener' }, '↗ Ver o formulário')),
         ...data.leads.map(leadCard),
+        statsBox(),
         h('details', { class: 'tgroup' }, h('summary', {}, h('span', {}, 'Email para os pedidos')), emailBox()),
         pricesBox());
     }

@@ -4,6 +4,9 @@ require_once __DIR__ . '/admin/lib/store.php';
 
 function content_json(): string {
     $data = store_read();
+    // Drafts stay in the Painel; the public page only needs published stories.
+    $data['stories'] = array_values(array_map(fn($st) => array_diff_key($st, ['resolved' => 1]), store_published_stories($data)));
+    if (!$data['stories']) unset($data['stories']);
     return json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 }
 

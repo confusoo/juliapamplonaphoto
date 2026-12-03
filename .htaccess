@@ -24,6 +24,8 @@ DirectoryIndex index.php index.html
   RewriteRule ^retratos/?$ servico.php?s=retratos [L,QSA]
   RewriteRule ^identidade-visual/?$ servico.php?s=visual [L,QSA]
   RewriteRule ^pedir-orcamento/?$ orcamento.php [L,QSA]
+  RewriteRule ^historias/?$ historia.php [L,QSA]
+  RewriteRule ^historias/([a-z0-9-]{1,60})/?$ historia.php?s=$1 [L,QSA]
   RewriteRule ^mcp/?$ mcp.php [L,QSA]
 </IfModule>
 

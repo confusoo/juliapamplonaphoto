@@ -12,6 +12,7 @@ O site está em português de Portugal (pt-PT). Todas as fotografias são © Jú
 - [Casamentos e casais](https://juliapamplonaphoto.com/casamentos-e-casais): sessões de casal, casamentos e maternidade
 - [Retratos](https://juliapamplonaphoto.com/retratos): retratos pessoais e profissionais
 - [Identidade visual](https://juliapamplonaphoto.com/identidade-visual): fotografia para marcas e pequenos negócios
+- [Histórias](https://juliapamplonaphoto.com/historias): sessões e projetos contados do princípio ao fim, cada um com o seu link
 - [Pedir orçamento](https://juliapamplonaphoto.com/pedir-orcamento): formulário de pedido de orçamento
 - [Início em Markdown](https://juliapamplonaphoto.com/index.md): o mesmo conteúdo em texto, com a lista atual de fotografias
 - [Sobre](https://juliapamplonaphoto.com/sobre): quem é a Júlia e como decorre uma sessão

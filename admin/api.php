@@ -4,6 +4,7 @@ require_once __DIR__ . '/lib/auth.php';
 require_once __DIR__ . '/lib/upload.php';
 require_once __DIR__ . '/lib/leads.php';
 require_once __DIR__ . '/lib/services.php';
+require_once __DIR__ . '/lib/stats.php';
 
 header('Cache-Control: no-store, private');
 header('X-LiteSpeed-Cache-Control: no-cache');
@@ -46,6 +47,8 @@ function leads_payload(): array {
         'statuses' => LEADS_STATUSES,
         'services' => $services,
         'packages' => $packages,
+        'stats' => stats_summary(30),
+        'storyTitles' => array_column(store_read()['stories'] ?? [], 'title', 'slug'),
     ];
 }
 
@@ -156,11 +159,18 @@ try {
         case 'prices':
             $r = store_apply('prices', $input);
             reply($r['status'], ['portfolio' => $r['portfolio'], 'error' => $r['error']]);
+        case 'story_save':
+        case 'story_delete':
+            $r = store_apply($action, $input);
+            reply($r['status'], ['portfolio' => $r['portfolio'], 'error' => $r['error']]);
         case 'leads':
             reply(200, leads_payload());
         case 'lead_status':
             leads_set_status((string)($input['id'] ?? ''), (string)($input['status'] ?? ''))
                 ? reply(200, leads_payload()) : reply(422, ['error' => 'Pedido ou estado inválido.'] + leads_payload());
+        case 'lead_quote':
+            leads_set_quote((string)($input['id'] ?? ''), $input['quote'] ?? '')
+                ? reply(200, leads_payload()) : reply(422, ['error' => 'Escreve só o valor, em euros.'] + leads_payload());
         case 'lead_delete':
             leads_delete((string)($input['id'] ?? '')) ? reply(200, leads_payload()) : reply(404, ['error' => 'Este pedido já não existe.'] + leads_payload());
         case 'leads_email':
