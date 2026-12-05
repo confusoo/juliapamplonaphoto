@@ -86,7 +86,10 @@ Pré-visualizar localmente: `PAINEL_DATA=/tmp/painel php -S localhost:8000 tests
 ## Serviços e pedidos de orçamento
 
 - Páginas de serviço: `/fotografia-restaurantes`, `/casamentos-e-casais`, `/retratos`, `/identidade-visual` (`servico.php`). Textos, pacotes e perguntas estão em `admin/lib/services.php`; as fotografias vêm da categoria correspondente do portefólio.
+- Os textos de cada página (título, introdução, o que inclui, como funciona, preparação, o que recebe, perguntas) mudam-se em **Site → Serviços**; em branco volta o texto original.
 - Preços "a partir de": no Painel, **Site → Preços**. Em branco aparece "Preço sob orçamento".
+- Calculadora na página de restaurantes (`estimativa.js`): no mesmo sítio, um valor base, o preço por prato e os extras (espaço, equipa). Só aparece com preço por prato. O cliente escolhe os pratos, vê o valor "a partir de" e o pedido de orçamento já chega com o número de pratos. Sem JavaScript continua a abrir o pedido.
+- Testemunhos: **Site → Testemunhos** (só com autorização do cliente). Aparecem nas páginas de serviço, primeiro os desse serviço e depois os gerais.
 - Formulário: `/pedir-orcamento` (`orcamento.php`). Os pedidos ficam na base de dados e aparecem no Painel em **Pedidos**. Para os receber também por email, escreve o endereço em **Definições → Email para os avisos**. Se a base de dados falhar nesse momento, o pedido fica guardado num ficheiro e a tarefa diária junta-o depois.
 - Proteção contra spam: campo escondido, tempo mínimo de preenchimento e limite de 5 pedidos por hora por endereço (o endereço IP não é guardado).
 
