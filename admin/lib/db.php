@@ -241,6 +241,7 @@ function db_migrations(): array {
             "CREATE INDEX {IFNE} rate_hits_key ON rate_hits (bucket, k, created_at)",
         ],
         2 => ['db_import_legacy'],
+        3 => ['db_import_sqlite'],
     ];
 }
 
@@ -318,6 +319,45 @@ function db_import_legacy(PDO $pdo): void {
         }
         @rename("$dir/stats.json", "$dir/stats.json.migrado");
     }
+}
+
+/**
+ * One-time copy of the SQLite fallback into MySQL. Until the MySQL settings arrived, the live site kept
+ * its requests, clients, proposals, galleries, visit counts and settings in painel.sqlite: every row
+ * moves across with the same ids (links and references keep working), in one transaction, and the
+ * file is set aside as painel.sqlite.migrado (nothing is deleted). Rows already there are skipped,
+ * so a repeated copy changes nothing. With SQLite itself as the database this does nothing.
+ */
+function db_import_sqlite(PDO $pdo, ?string $file = null): void {
+    $mysql = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
+    if (!$mysql && $file === null) return;
+    $file ??= store_dir() . '/painel.sqlite';
+    if (!is_file($file) || !filesize($file)) return;
+    $src = new PDO('sqlite:' . $file, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+    $src->exec('PRAGMA busy_timeout = 5000');
+    $quote = fn(string $c) => $mysql ? "`$c`" : '"' . $c . '"';
+    $skipped = 0;
+    $pdo->beginTransaction();
+    try {
+        foreach (['settings', 'leads', 'lead_events', 'clients', 'proposals', 'galleries', 'gallery_photos', 'hits', 'activity'] as $table) {
+            try { $rows = $src->query("SELECT * FROM $table"); } catch (PDOException $e) { continue; } // not in this file
+            $ins = null;
+            foreach ($rows as $row) {
+                $ins ??= $pdo->prepare(($mysql ? 'INSERT IGNORE' : 'INSERT OR IGNORE') . " INTO $table ("
+                    . implode(', ', array_map($quote, array_keys($row))) . ') VALUES (' . implode(', ', array_fill(0, count($row), '?')) . ')');
+                try { $ins->execute(array_values($row)); }
+                catch (PDOException $e) { $skipped++; error_log("db_import_sqlite: $table: " . $e->getMessage()); }
+            }
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
+    if ($skipped) error_log("db_import_sqlite: $skipped rows could not be copied; they stay in painel.sqlite.migrado");
+    try { $src->exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch (PDOException $e) { /* another request is writing: the -wal file moves too */ }
+    $src = null;
+    foreach (['', '-wal', '-shm'] as $part) if (is_file($file . $part)) @rename($file . $part, $file . '.migrado' . $part);
 }
 
 // ---------- queries ----------
