@@ -73,7 +73,7 @@ function avisos(body) {
       catch (ex) { err.textContent = ex.data?.error || ex.message; }
       finally { save.disabled = false; }
     } },
-    field('Email para os avisos', email, { hint: 'Recebe aqui cada pedido novo, as respostas às propostas, as seleções das galerias e os resumos. Em branco usa o email do site.' }),
+    field('Email para os avisos', email, { hint: 'Recebe aqui cada pedido novo, as respostas às propostas, as seleções das galerias e os resumos. Em branco, os pedidos só aparecem no Painel.' }),
     toggle('Resumo diário', daily, (v) => { daily = v; }, 'Por volta das 7h, só nos dias em que há novidades.'),
     toggle('Resumo à segunda-feira', weekly, (v) => { weekly = v; }, 'A semana que passou e o que está pendente.'),
     err, h('div', { class: 'form-actions' }, save));

@@ -1,23 +1,26 @@
 # Júlia Pamplona — Fotografia
 
-Portefólio responsivo para alojamento PHP da Hostinger, sem Node.js, base de dados nem comandos de build. O `index.html` está na raiz e mostra a galeria a partir do conteúdo gerido no **Painel**.
+Portefólio responsivo para alojamento PHP da Hostinger, sem Node.js nem comandos de build. O `index.html` está na raiz e mostra a galeria a partir do conteúdo gerido no **Painel**. Os pedidos, clientes, propostas, galerias de clientes e números ficam numa base de dados MySQL da Hostinger.
 
-## Painel (gestão das fotografias)
+## Painel
 
-Abre `https://juliapamplonaphoto.com/admin` no telemóvel.
+Abre `https://juliapamplonaphoto.com/admin` no telemóvel ou no computador. No telemóvel instala-se como aplicação (Partilhar → Adicionar ao ecrã principal).
 
-- **Entrar:** escolhe o teu nome e escreve a palavra-passe. Com "Manter sessão iniciada", ficas com sessão aberta 30 dias nesse telemóvel.
-- **Adicionar fotos:** escolhe várias do rolo da câmara. São reduzidas no telemóvel (2000 px, sem localização GPS) antes de enviar.
-- **Em cada cartão:** ↑ ↓ mudam a ordem, 👁 esconde ou mostra no site e 🗑 apaga (há 6 segundos para "Anular"). Toca na fotografia para mudar o título, a legenda, a categoria e a descrição.
-- Tudo é guardado na hora. Não há botão Guardar.
-- **Separador "Textos e cores":** todos os textos do site (menu, capa, galeria, manifesto, Sobre, processo, contacto, rodapé) e os endereços do Instagram e do Behance. Cada texto tem a sua cor e, se tiver palavras em *itálico* (entre asteriscos), a cor do itálico. "Repor original" volta ao texto e às cores do `index.html`. A lista de campos está em `page-copy.js`.
-- **Menu ⋯:** ver o site, gerar um link novo para a outra pessoa (por exemplo, se esqueceu a palavra-passe), mudar a tua palavra-passe, descarregar uma cópia de segurança e terminar sessão.
+- **Entrar:** escolhe o teu nome e escreve a palavra-passe. Com "Manter sessão iniciada", ficas com sessão aberta 30 dias nesse aparelho.
+- **Início:** o que há para fazer hoje (pedidos por responder, lembretes, propostas por abrir, seleções de clientes), os últimos 30 dias em números e sugestões para o site.
+- **Pedidos, Clientes e Propostas:** os pedidos do formulário num quadro por fase (novo, respondido, proposta, marcado, concluído), notas e lembretes, a ficha de cada cliente e propostas com link próprio que o cliente abre, aceita ou recusa.
+- **Galerias:** entregar as fotografias de uma sessão num link privado. O cliente marca favoritas, envia a seleção e descarrega (se o permitires); a galeria expira na data escolhida.
+- **Site:** Fotografias (enviar, descrever, ordenar, esconder, apagar com "Anular"), Histórias, Textos e cores da página inicial, páginas de Serviços, Testemunhos e Preços.
+- **Números, Atividade e Definições:** visitas e pedidos, quem mudou o quê, o email para os avisos, os dados do negócio, modelos de resposta, cópias de segurança e o estado do sistema.
+- **Procurar:** ⌘K (ou Ctrl K) procura pedidos, clientes, propostas, galerias, fotografias e histórias, abre qualquer secção e faz as ações mais comuns; `?` mostra os atalhos.
+- As fotografias e os textos da página inicial guardam-se na hora. Nos outros editores há um botão Guardar, e o Painel avisa antes de sair sem guardar.
+- As fotografias são reduzidas no aparelho (2000 px, sem localização GPS) antes de enviar; o original fica guardado à parte.
 
 ### Onde fica o conteúdo
 
-As fotografias e a lista de cartões ficam no servidor em `painel-data/`, **fora** de `public_html`. Por isso os deploys do GitHub nunca as apagam. O `portfolio.json` do repositório serve só como ponto de partida (na primeira vez) e como reserva se `content.php` falhar.
-
-Os segredos (hashes das palavras-passe, sessões e convites) também ficam em `painel-data/` e nunca vão para o Git.
+- **Base de dados MySQL** (`u994880328_painel`, hPanel → Bases de dados): pedidos, clientes, propostas, galerias de clientes, visitas, atividade e definições.
+- **`painel-data/`**, no servidor e **fora** de `public_html`: as fotografias, o conteúdo do site (`portfolio.json`), as cópias de segurança e os segredos (hashes das palavras-passe, sessões, convites e as definições da ligação ao MySQL em `db.json`). Os deploys do GitHub nunca lhe tocam e nada disto vai para o Git.
+- O `portfolio.json` do repositório serve só como ponto de partida (na primeira vez) e como reserva se `content.php` falhar.
 
 - `content.php`: conteúdo atual da galeria (lido pelo `script.js`).
 - `photo.php?f=…`: fotografias enviadas pelo Painel.
@@ -49,6 +52,23 @@ php -r 'require "admin/lib/auth.php"; echo auth_create_invite("julia");'
 
 O site está ligado ao GitHub (`confusoo/juliapamplonaphoto`, branch `main`, raiz do repositório em `public_html`). Cada push publica automaticamente e não altera o conteúdo do Painel.
 
+### Base de dados
+
+- A ligação ao MySQL faz-se uma vez, no servidor: `php cron.php --mysql <base de dados> <utilizador> <palavra-passe>` (por SSH, ou numa tarefa cron de uso único no hPanel, apagada a seguir). Primeiro experimenta a ligação; só se funcionar guarda as definições em `painel-data/db.json` (só o dono as lê) e copia os dados que já existiam. Com dados errados, nada muda.
+- Se mudares a palavra-passe da base de dados no hPanel, corre o mesmo comando com a nova.
+- Sem definições (no computador, nos testes) as mesmas tabelas ficam num ficheiro SQLite em `painel-data/painel.sqlite`.
+- `php cron.php --estado` mostra a base de dados em uso e quantos registos tem, sem mudar nada.
+
+### Tarefa diária
+
+hPanel → Avançado → Cron Jobs, todos os dias às 06:31 (hora do servidor, UTC: 06:31 em Lisboa no inverno, 07:31 no verão):
+
+```
+/usr/bin/php /home/u994880328/domains/juliapamplonaphoto.com/public_html/cron.php
+```
+
+Apaga o que a política de privacidade manda apagar, faz uma cópia de segurança (ficam as 14 últimas, em **Definições → Sistema e cópias**) e envia o resumo por email, no máximo um por dia. O resultado da última execução aparece no mesmo sítio do Painel.
+
 ## Desenvolvimento e testes
 
 ```
@@ -66,8 +86,8 @@ Pré-visualizar localmente: `PAINEL_DATA=/tmp/painel php -S localhost:8000 tests
 ## Serviços e pedidos de orçamento
 
 - Páginas de serviço: `/fotografia-restaurantes`, `/casamentos-e-casais`, `/retratos`, `/identidade-visual` (`servico.php`). Textos, pacotes e perguntas estão em `admin/lib/services.php`; as fotografias vêm da categoria correspondente do portefólio.
-- Preços "a partir de": no Painel, separador **Pedidos → Preços dos pacotes**. Em branco aparece "Preço sob orçamento".
-- Formulário: `/pedir-orcamento` (`orcamento.php`). Os pedidos ficam em `painel-data/leads.json` (fora do site público) e aparecem no Painel em **Pedidos**. Para os receber também por email, escreve o endereço em **Pedidos → Email para os pedidos**.
+- Preços "a partir de": no Painel, **Site → Preços**. Em branco aparece "Preço sob orçamento".
+- Formulário: `/pedir-orcamento` (`orcamento.php`). Os pedidos ficam na base de dados e aparecem no Painel em **Pedidos**. Para os receber também por email, escreve o endereço em **Definições → Email para os avisos**. Se a base de dados falhar nesse momento, o pedido fica guardado num ficheiro e a tarefa diária junta-o depois.
 - Proteção contra spam: campo escondido, tempo mínimo de preenchimento e limite de 5 pedidos por hora por endereço (o endereço IP não é guardado).
 
 ## Símbolo
@@ -86,6 +106,6 @@ Pré-visualizar localmente: `PAINEL_DATA=/tmp/painel php -S localhost:8000 tests
 
 ## Números
 
-- Em **Pedidos → Números**: páginas vistas, formulário aberto, pedidos enviados e marcados nos últimos 30 dias, e de onde chegam as visitas. Só totais, sem cookies e sem guardar IP (`admin/lib/stats.php`, ficheiro `painel-data/stats.json`).
+- Em **Números**: páginas vistas, formulário aberto, pedidos enviados e marcados, de onde chegam as visitas e em que aparelho, por períodos de 7 dias a um ano. Só totais por dia, sem cookies e sem guardar IP (`admin/lib/stats.php`, tabela `hits`).
 - Para medir uma publicação, usa um link marcado, por exemplo `https://juliapamplonaphoto.com/?ref=instagram-bio`.
 - Em cada pedido podes registar o valor orçado; a origem e a história de referência ficam guardadas automaticamente.
