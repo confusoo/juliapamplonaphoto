@@ -21,12 +21,35 @@ function db_config(): array {
     db_adopt_import(store_repo_root() . '/admin/.db-import.json', "$dir/db.json");
     $cfg = json_decode((string)@file_get_contents("$dir/db.json"), true);
     if (is_array($cfg) && !empty($cfg['name']) && !empty($cfg['user'])) {
-        $host = preg_replace('/[^a-zA-Z0-9.:_-]/', '', (string)($cfg['host'] ?? '127.0.0.1')) ?: '127.0.0.1';
-        $port = (int)($cfg['port'] ?? 3306) ?: 3306;
-        $name = preg_replace('/[^a-zA-Z0-9_]/', '', (string)$cfg['name']);
-        return $GLOBALS['db_cfg'] = ['dsn' => "mysql:host=$host;port=$port;dbname=$name;charset=utf8mb4", 'user' => (string)$cfg['user'], 'pass' => (string)($cfg['pass'] ?? '')];
+        return $GLOBALS['db_cfg'] = ['dsn' => db_mysql_dsn($cfg), 'user' => (string)$cfg['user'], 'pass' => (string)($cfg['pass'] ?? '')];
     }
     return $GLOBALS['db_cfg'] = ['dsn' => 'sqlite:' . $dir . '/painel.sqlite', 'user' => null, 'pass' => null];
+}
+
+function db_mysql_dsn(array $cfg): string {
+    $host = preg_replace('/[^a-zA-Z0-9.:_-]/', '', (string)($cfg['host'] ?? '127.0.0.1')) ?: '127.0.0.1';
+    $port = (int)($cfg['port'] ?? 3306) ?: 3306;
+    $name = preg_replace('/[^a-zA-Z0-9_]/', '', (string)($cfg['name'] ?? ''));
+    return "mysql:host=$host;port=$port;dbname=$name;charset=utf8mb4";
+}
+
+/**
+ * Switches the site to MySQL (php cron.php --mysql …): tries the connection first and only
+ * then saves the settings in the data folder (0600), so wrong details never take the site down.
+ * Returns an error message, or null when connected.
+ */
+function db_connect_mysql(string $name, string $user, string $pass, string $host = '127.0.0.1', int $port = 3306): ?string {
+    $cfg = ['host' => $host, 'port' => $port, 'name' => $name, 'user' => $user, 'pass' => $pass];
+    try {
+        new PDO(db_mysql_dsn($cfg), $user, $pass, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 5]);
+    } catch (PDOException $e) {
+        return 'Não liguei ao MySQL (as definições não mudaram): ' . $e->getMessage();
+    }
+    $file = store_dir() . '/db.json';
+    store_write_json($file, $cfg);
+    @chmod($file, 0600);
+    db_reset();
+    return null;
 }
 
 /** Moves uploaded connection settings into the data folder (0600) and deletes the upload. */

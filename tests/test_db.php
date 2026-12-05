@@ -70,6 +70,30 @@ function test_mysql_copies_the_old_file_on_its_first_connection() {
     eq((int)db_val('SELECT COUNT(*) FROM leads'), $counts['leads']);
 }
 
+function test_connect_mysql_checks_before_saving() {
+    $err = db_connect_mysql('nada', 'ninguem', 'errada', '127.0.0.1', 1);
+    ok($err !== null && str_contains($err, 'as definições não mudaram'), (string)$err);
+    ok(!is_file(store_dir() . '/db.json'), 'nothing saved');
+    $dsn = getenv('PAINEL_DB_DSN');
+    if (!$dsn || !str_starts_with($dsn, 'mysql:')) return;
+    // With the test MariaDB: the right details are saved, readable by the owner only, and used.
+    preg_match('/host=([^;]+)/', $dsn, $h);
+    preg_match('/port=(\d+)/', $dsn, $p);
+    preg_match('/dbname=([^;]+)/', $dsn, $n);
+    eq(db_connect_mysql($n[1], (string)getenv('PAINEL_DB_USER'), (string)getenv('PAINEL_DB_PASS'), $h[1], (int)($p[1] ?? 3306)), null);
+    $file = store_dir() . '/db.json';
+    eq(json_decode(file_get_contents($file), true)['name'], $n[1]);
+    eq(fileperms($file) & 0777, 0600);
+    putenv('PAINEL_DB_DSN');
+    db_reset();
+    try {
+        eq(db_driver(), 'mysql', 'the saved settings are used');
+    } finally {
+        putenv("PAINEL_DB_DSN=$dsn");
+        db_reset();
+    }
+}
+
 function test_sqlite_as_the_database_is_left_alone() {
     if (getenv('PAINEL_DB_DSN')) return; // only meaningful without MySQL
     leads_add(['name' => 'Ana', 'email' => 'ana@example.pt', 'service' => 'casais', 'message' => 'Olá']);
