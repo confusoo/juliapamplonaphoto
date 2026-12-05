@@ -61,6 +61,46 @@ function layout_page(array $o): string {
         . "\n</body>\n</html>\n";
 }
 
+/**
+ * Private pages for clients (proposals, galleries): never indexed, never cached, no site menu.
+ * $o: title, body, class (body class), scripts, wide (bool)
+ */
+function layout_client_page(array $o): string {
+    $e = 'layout_e';
+    $root = dirname(__DIR__, 2);
+    $v = substr(md5((string)@filemtime("$root/styles.css") . (string)@filemtime("$root/cliente.css") . (string)@filemtime("$root/cliente.js")), 0, 8);
+    $mark = '';
+    foreach (site_mark_attrs() as $k => $val) $mark .= ' ' . $k . '="' . $e($val) . '"';
+    $scripts = '';
+    foreach ($o['scripts'] ?? [] as $src) $scripts .= '<script defer src="' . $e($src) . '?v=' . $v . '"></script>';
+    return "<!doctype html>\n<html lang=\"pt-PT\"" . $mark . ">\n<head>"
+        . '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
+        . '<meta name="theme-color" content="#17211e"><meta name="robots" content="noindex, nofollow, noarchive">'
+        . '<meta name="referrer" content="same-origin">'
+        . '<title>' . $e($o['title']) . '</title>'
+        . '<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">'
+        . '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+        . '<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap" rel="stylesheet">'
+        . '<link rel="stylesheet" href="/styles.css?v=' . $v . '"><link rel="stylesheet" href="/marks.css?v=' . $v . '"><link rel="stylesheet" href="/cliente.css?v=' . $v . '">'
+        . $scripts . "</head>\n"
+        . '<body class="doc client ' . $e($o['class'] ?? '') . '">' . "\n"
+        . '<header class="client-top"><a class="wordmark" href="/" aria-label="Júlia Pamplona, início">j<span>/</span>p<span class="wordmark-dot">.</span></a>'
+        . ($o['top'] ?? '') . "</header>\n"
+        . "<main>\n" . $o['body'] . "\n</main>\n"
+        . '<footer class="client-foot"><span>Júlia Pamplona — Fotografia</span><a href="' . $e(SITE_INSTAGRAM) . '" target="_blank" rel="noreferrer">Instagram ↗</a><a href="/">juliapamplonaphoto.com</a></footer>'
+        . "\n</body>\n</html>\n";
+}
+
+/** "5 de dezembro de 2026" */
+function layout_date_pt(string $ymd): string {
+    $m = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+    $t = strtotime(substr($ymd, 0, 10) . ' 12:00 UTC');
+    return $t ? (int)gmdate('j', $t) . ' de ' . $m[(int)gmdate('n', $t) - 1] . ' de ' . gmdate('Y', $t) : '';
+}
+
+/** Escaped text with line breaks kept. */
+function layout_lines(string $text): string { return nl2br(layout_e($text), false); }
+
 function layout_has_stories(): bool {
     static $has = null;
     return $has ??= (bool)store_published_stories(site_portfolio());

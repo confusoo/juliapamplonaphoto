@@ -11,6 +11,9 @@ if (isset($svc[rtrim($path, '/')])) { $_GET['s'] = $svc[rtrim($path, '/')]; requ
 if (preg_match('#^/historias(?:/([a-z0-9-]{1,60}))?/?$#', $path, $m)) { if (!empty($m[1])) $_GET['s'] = $m[1]; require $root . '/historia.php'; return true; }
 if (preg_match('#^/pedir-orcamento/?$#', $path)) { require $root . '/orcamento.php'; return true; }
 if (preg_match('#^/mcp/?$#', $path)) { require $root . '/mcp.php'; return true; }
+if (preg_match('#^/proposta/([A-Za-z0-9_-]{16,40})/?$#', $path, $m)) { $_GET['t'] = $m[1]; require $root . '/proposta.php'; return true; }
+if (preg_match('#^/galeria/([A-Za-z0-9_-]{16,40})/?$#', $path, $m)) { $_GET['t'] = $m[1]; require $root . '/galeria.php'; return true; }
+if ($path === '/cron.php' || preg_match('#^/(tests|docs|painel-data|admin/lib)(/|$)#', $path) || preg_match('#/\.(?!well-known)#', $path)) { http_response_code(404); return true; }
 if ($path === '/sitemap.xml') { require $root . '/sitemap.php'; return true; }
 if ($path === '/' || $path === '/index.php') { require $root . '/index.php'; return true; }
 if (str_ends_with($path, '.txt')) { header('Content-Type: text/plain; charset=utf-8'); readfile($root . $path); return true; }

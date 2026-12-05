@@ -47,7 +47,7 @@ function test_leads_rate_limit_per_address() {
     ok(!leads_rate_ok('1.2.3.4', $now + 10), 'sixth blocked');
     ok(leads_rate_ok('5.6.7.8', $now + 10), 'other address fine');
     ok(leads_rate_ok('1.2.3.4', $now + 3700), 'allowed again after an hour');
-    ok(!str_contains((string)file_get_contents(store_dir() . '/leads-rate.json'), '1.2.3.4'), 'address itself not stored');
+    ok(!str_contains(json_encode(db_all('SELECT * FROM rate_hits')), '1.2.3.4'), 'address itself not stored');
 }
 
 function test_leads_add_status_delete() {

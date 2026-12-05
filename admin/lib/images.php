@@ -22,7 +22,10 @@ function images_layout(int $w, int $h): string {
  * @return array{image:string,imageLarge:string,width:int,height:int,layout:string}
  */
 function images_process(string $src, string $hash): array {
-    return images_engine() === 'imagick' ? images_process_imagick($src, $hash) : images_process_gd($src, $hash);
+    $outputs = [];
+    foreach (IMAGES_SIZES as $size) $outputs[$size] = images_out($hash, $size);
+    $dims = images_make($src, $outputs);
+    return images_result($hash, $dims['width'], $dims['height']);
 }
 
 function images_out(string $hash, int $size): string { return store_dir() . "/photos/$hash-$size.jpg"; }
@@ -35,7 +38,17 @@ function images_result(string $hash, int $w, int $h): array {
     ];
 }
 
-function images_process_imagick(string $src, string $hash): array {
+/**
+ * Turn $src into JPEGs, one per entry of $outputs (long edge in px => path), never upscaled.
+ * Keeps the colour profile, drops GPS and camera data. Returns the original's size (after rotation).
+ * @return array{width:int,height:int}
+ */
+function images_make(string $src, array $outputs, int $quality = IMAGES_QUALITY): array {
+    krsort($outputs);                               // largest first: each size is made from the previous one
+    return images_engine() === 'imagick' ? images_make_imagick($src, $outputs, $quality) : images_make_gd($src, $outputs, $quality);
+}
+
+function images_make_imagick(string $src, array $outputs, int $quality): array {
     try {
         Imagick::setResourceLimit(Imagick::RESOURCETYPE_MEMORY, IMAGES_MEMORY);
         Imagick::setResourceLimit(Imagick::RESOURCETYPE_MAP, IMAGES_MEMORY * 2);
@@ -59,7 +72,7 @@ function images_process_imagick(string $src, string $hash): array {
         $w = $im->getImageWidth();
         $h = $im->getImageHeight();
 
-        foreach (IMAGES_SIZES as $size) {           // 3200 first, then 1600 from it (faster, same quality)
+        foreach ($outputs as $size => $path) {
             $long = max($im->getImageWidth(), $im->getImageHeight());
             if ($long > $size) {
                 $scale = $size / $long;
@@ -67,13 +80,13 @@ function images_process_imagick(string $src, string $hash): array {
             }
             $im->setImageFormat('jpeg');
             $im->setImageCompression(Imagick::COMPRESSION_JPEG);
-            $im->setImageCompressionQuality(IMAGES_QUALITY);
+            $im->setImageCompressionQuality($quality);
             $im->setSamplingFactors(['1x1', '1x1', '1x1']);
             $im->setInterlaceScheme(Imagick::INTERLACE_JPEG);
-            $im->writeImage(images_out($hash, $size));
+            $im->writeImage($path);
         }
         $im->clear();
-        return images_result($hash, $w, $h);
+        return ['width' => $w, 'height' => $h];
     } catch (UploadError $e) {
         throw $e;
     } catch (Throwable $e) {
@@ -96,18 +109,18 @@ function images_auto_orient(Imagick $im): void {
     $im->setImageOrientation(Imagick::ORIENTATION_TOPLEFT);
 }
 
-function images_process_gd(string $src, string $hash): array {
+function images_make_gd(string $src, array $outputs, int $quality): array {
     $img = @imagecreatefromstring((string)file_get_contents($src));
     if (!$img) throw new UploadError('Formato não suportado.', 422);
     $exif = function_exists('exif_read_data') ? @exif_read_data($src) : [];
     $rot = [3 => 180, 6 => -90, 8 => 90][$exif['Orientation'] ?? 1] ?? 0;
     if ($rot) $img = imagerotate($img, $rot, 0);
     $w = imagesx($img); $h = imagesy($img);
-    foreach (IMAGES_SIZES as $size) {
+    foreach ($outputs as $size => $path) {
         $scale = min(1, $size / max($w, $h));
         $out = $scale < 1 ? imagescale($img, (int)round($w * $scale), (int)round($h * $scale), IMG_BICUBIC) : $img;
         imageinterlace($out, true);
-        imagejpeg($out, images_out($hash, $size), IMAGES_QUALITY);
+        imagejpeg($out, $path, $quality);
     }
-    return images_result($hash, $w, $h);
+    return ['width' => $w, 'height' => $h];
 }

@@ -115,6 +115,8 @@ function store_mutate(array &$p, string $op, array $args): array {
     if ($op === 'mark') return store_set_mark($p, $args);
     if ($op === 'story_save') return store_story_save($p, $args);
     if ($op === 'story_delete') return store_story_delete($p, (string)($args['slug'] ?? ''));
+    if ($op === 'testimonials') return store_set_testimonials($p, $args);
+    if ($op === 'service_copy') return store_set_service_copy($p, $args);
     $id = $args['id'] ?? null;
     if (!is_string($id) || !preg_match(STORE_ID_PATTERN, $id)) return [422, 'invalid id'];
     $i = store_index($p, $id);
@@ -312,6 +314,81 @@ function store_set_prices(array &$p, array $args): array {
         $prices[$id] = (int)$value;
     }
     if ($prices) $p['prices'] = $prices; else unset($p['prices']);
+    return [200, null];
+}
+
+const STORE_TESTIMONIALS_MAX = 30;
+
+/** Words of clients (published with their permission). args: testimonials [{id?, quote, name, role, service, visible}]. */
+function store_set_testimonials(array &$p, array $args): array {
+    require_once __DIR__ . '/services.php';
+    $out = [];
+    foreach (array_slice((array)($args['testimonials'] ?? []), 0, STORE_TESTIMONIALS_MAX) as $t) {
+        if (!is_array($t)) continue;
+        $quote = mb_substr(trim((string)preg_replace('/\s+/u', ' ', (string)($t['quote'] ?? ''))), 0, 600);
+        $name = store_clean_text($t['name'] ?? '', 80);
+        if ($quote === '' && $name === '') continue;
+        if (mb_strlen($quote) < 10) return [422, 'quote too short'];
+        if (mb_strlen($name) < 2) return [422, 'missing name'];
+        $service = (string)($t['service'] ?? '');
+        if ($service !== '' && !isset(SITE_SERVICES[$service])) return [422, 'invalid service'];
+        $out[] = [
+            'id' => preg_match('/^[a-z0-9]{6,16}$/', (string)($t['id'] ?? '')) ? (string)$t['id'] : bin2hex(random_bytes(4)),
+            'quote' => $quote, 'name' => $name, 'role' => store_clean_text($t['role'] ?? '', 120),
+            'service' => $service, 'visible' => ($t['visible'] ?? true) !== false,
+        ];
+    }
+    if ($out) $p['testimonials'] = $out; else unset($p['testimonials']);
+    return [200, null];
+}
+
+const STORE_SERVICE_TEXTS = ['kicker' => 120, 'h1' => 160, 'lead' => 600];
+const STORE_SERVICE_PAIRS = ['includes' => 8, 'steps' => 6, 'faq' => 14, 'prep' => 8];   // lists of [title, text]
+
+/**
+ * Texts of a service page edited in the Painel. args: service, fields {kicker, h1, lead, includes, steps,
+ * faq, prep, deliverables, estimator}. An empty field goes back to the original text.
+ */
+function store_set_service_copy(array &$p, array $args): array {
+    require_once __DIR__ . '/services.php';
+    $slug = (string)($args['service'] ?? '');
+    if (!isset(SITE_SERVICES[$slug])) return [422, 'invalid service'];
+    $all = is_array($p['serviceCopy'] ?? null) ? $p['serviceCopy'] : [];
+    $cur = is_array($all[$slug] ?? null) ? $all[$slug] : [];
+    $long = fn($v, int $max) => mb_substr(trim((string)preg_replace('/\s+/u', ' ', (string)$v)), 0, $max);
+    foreach ((is_array($args['fields'] ?? null) ? $args['fields'] : []) as $k => $v) {
+        if (isset(STORE_SERVICE_TEXTS[$k])) {
+            $text = $long($v, STORE_SERVICE_TEXTS[$k]);
+            if ($text === '') unset($cur[$k]); else $cur[$k] = $text;
+        } elseif (isset(STORE_SERVICE_PAIRS[$k])) {
+            $list = [];
+            foreach (array_slice(is_array($v) ? $v : [], 0, STORE_SERVICE_PAIRS[$k]) as $pair) {
+                if (!is_array($pair)) continue;
+                [$a, $b] = [store_clean_text($pair[0] ?? '', 160), $long($pair[1] ?? '', 800)];
+                if ($a === '' && $b === '') continue;
+                if ($a === '' || $b === '') return [422, 'incomplete item'];
+                $list[] = [$a, $b];
+            }
+            if ($list) $cur[$k] = $list; else unset($cur[$k]);
+        } elseif ($k === 'deliverables') {
+            $list = array_values(array_filter(array_map(fn($x) => store_clean_text($x, 160), array_slice(is_array($v) ? $v : [], 0, 10))));
+            if ($list) $cur[$k] = $list; else unset($cur[$k]);
+        } elseif ($k === 'estimator') {
+            // "A partir de" calculator (restaurants): base + per dish, + space, + team. Hidden without a price per dish.
+            $e = [];
+            foreach (['base', 'perDish', 'space', 'team'] as $f) {
+                $n = $v[$f] ?? 0;
+                if ($n === '' || $n === null) $n = 0;
+                if (!is_numeric($n) || (int)$n != $n || (int)$n < 0 || (int)$n > 100000) return [422, 'invalid price'];
+                if ((int)$n) $e[$f] = (int)$n;
+            }
+            if (!empty($e['perDish'])) $cur['estimator'] = $e; else unset($cur['estimator']);
+        } else {
+            return [422, 'unknown field'];
+        }
+    }
+    if ($cur) $all[$slug] = $cur; else unset($all[$slug]);
+    if ($all) $p['serviceCopy'] = $all; else unset($p['serviceCopy']);
     return [200, null];
 }
 

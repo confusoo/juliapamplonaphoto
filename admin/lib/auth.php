@@ -219,6 +219,21 @@ function auth_current_user(): ?string {
     return null;
 }
 
+/**
+ * The signed-in Painel user, read without keeping the session open (no lock), for pages that
+ * only need to know whether Júlia or Gustavo is looking: proposal previews, gallery photos.
+ */
+function auth_peek_user(): ?string {
+    if (session_status() === PHP_SESSION_ACTIVE) return isset(AUTH_USERS[$_SESSION['user'] ?? '']) ? $_SESSION['user'] : null;
+    if (!preg_match('/^[a-zA-Z0-9,-]{22,256}$/', (string)($_COOKIE['painel'] ?? ''))) return null;
+    session_name('painel');
+    session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => auth_cookie_secure(), 'httponly' => true, 'samesite' => 'Lax']);
+    if (!@session_start(['read_and_close' => true])) return null;
+    $user = $_SESSION['user'] ?? null;
+    $_SESSION = [];
+    return is_string($user) && isset(AUTH_USERS[$user]) ? $user : null;
+}
+
 function auth_csrf_token(): string {
     auth_boot_session();
     if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = auth_token();

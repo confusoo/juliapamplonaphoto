@@ -60,6 +60,78 @@ check "set as cover" 200 "$(post -X POST "$BASE?a=set_feature" -H "X-CSRF-Token:
 check "cover is the new 3200 photo" "1" "$(curl -s "http://localhost:$PORT/content.php" | php -r '$d = json_decode(stream_get_contents(STDIN), true); echo (int)preg_match("/-3200\\.jpg$/", $d["heroImage"]);')"
 check "originals not public" 404 "$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:$PORT/photo.php?f=../originals/x.jpg")"
 check "backup downloads" 200 "$(curl -s -o /dev/null -w "%{http_code}" -b "$JAR" "$BASE?a=backup")"
+J() { php -r '$d = json_decode(file_get_contents("/tmp/smoke.json"), true); foreach (explode(".", $argv[1]) as $k) $d = $d[$k] ?? null; echo is_scalar($d) ? $d : json_encode($d);' "$1"; }
+SITE="http://localhost:$PORT"
+
+# ---- dashboard, search, numbers, settings, system ----
+check "dashboard" 200 "$(post -X POST "$BASE?a=dashboard" -H "X-CSRF-Token: $CSRF" -d '{}')"
+check "dashboard has the to-do list" "[]" "$(J todo)"
+check "numbers" 200 "$(post -X POST "$BASE?a=analytics" -H "X-CSRF-Token: $CSRF" -d '{"days":30}')"
+check "numbers: 30 days" 30 "$(php -r 'echo count(json_decode(file_get_contents("/tmp/smoke.json"), true)["series"]);')"
+check "settings saved" 200 "$(post -X POST "$BASE?a=settings_save" -H "X-CSRF-Token: $CSRF" -d '{"digest":{"daily":true,"weekly":false},"business":{"name":"Júlia Pamplona Fotografia","vatNote":"IVA incluído"}}')"
+check "settings kept" "IVA incluído" "$(J business.vatNote)"
+check "system status" 200 "$(post -X POST "$BASE?a=system" -H "X-CSRF-Token: $CSRF" -d '{}')"
+check "system: database driver" sqlite "$(J db.driver)"
+check "backup made on the server" 200 "$(post -X POST "$BASE?a=backup_now" -H "X-CSRF-Token: $CSRF" -d '{}')"
+BNAME=$(J backup.name)
+check "stored backup downloads" 200 "$(curl -s -o /dev/null -w "%{http_code}" -b "$JAR" "$BASE?a=backup_file&name=$BNAME")"
+check "backup path tricks refused" 404 "$(curl -s -o /dev/null -w "%{http_code}" -b "$JAR" "$BASE?a=backup_file&name=../users.json")"
+check "data export" 200 "$(curl -s -o /dev/null -w "%{http_code}" -b "$JAR" "$BASE?a=export")"
+check "export needs a session" 401 "$(curl -s -o /dev/null -w "%{http_code}" "$BASE?a=export")"
+
+# ---- clients and proposals ----
+check "client saved" 200 "$(post -X POST "$BASE?a=client_save" -H "X-CSRF-Token: $CSRF" -d '{"name":"Rita Sousa","business":"Tasca da Rita","email":"rita@example.pt"}')"
+CID=$(J client.id)
+check "search finds the client" "cliente" "$(post -X POST "$BASE?a=search" -H "X-CSRF-Token: $CSRF" -d '{"q":"tasca"}' >/dev/null; J results.0.type)"
+check "proposal draft from a package" 200 "$(post -X POST "$BASE?a=proposal_draft" -H "X-CSRF-Token: $CSRF" -d "{\"clientId\":$CID,\"package\":\"restaurantes-menu\"}")"
+check "draft priced from the package" 250 "$(J draft.items.0.price)"
+check "proposal saved" 200 "$(post -X POST "$BASE?a=proposal_save" -H "X-CSRF-Token: $CSRF" -d "{\"clientId\":$CID,\"clientName\":\"Tasca da Rita\",\"title\":\"Menu de outono\",\"items\":[{\"name\":\"Sessão de pratos\",\"price\":450},{\"name\":\"Fotos extra\",\"qty\":2,\"price\":25}],\"discount\":20}")"
+PTOKEN=$(J proposal.token)
+PID=$(J proposal.id)
+check "proposal total" 480 "$(J proposal.total)"
+check "draft hidden from clients" 404 "$(curl -s -o /dev/null -w "%{http_code}" "$SITE/proposta.php?t=$PTOKEN")"
+check "draft previewed from the Painel" 200 "$(curl -s -o /dev/null -w "%{http_code}" -b "$JAR" "$SITE/proposta.php?t=$PTOKEN")"
+check "proposal sent" 200 "$(post -X POST "$BASE?a=proposal_sent" -H "X-CSRF-Token: $CSRF" -d "{\"id\":$PID}")"
+check "link preview not counted" 200 "$(curl -s -o /dev/null -w "%{http_code}" -A 'WhatsApp/2.24.1 A' "$SITE/proposta.php?t=$PTOKEN")"
+check "client opens the proposal" 200 "$(curl -s -D /tmp/smoke-h.txt -o /tmp/smoke-prop.html -w "%{http_code}" -A 'Mozilla/5.0 (iPhone)' "$SITE/proposta.php?t=$PTOKEN")"
+check "proposal never indexed" 1 "$(grep -ci '^x-robots-tag: noindex' /tmp/smoke-h.txt)"
+check "proposal shows the total" 1 "$(grep -c '480' /tmp/smoke-prop.html)"
+check "proposal seen once" 1 "$(post -X POST "$BASE?a=proposal_get" -H "X-CSRF-Token: $CSRF" -d "{\"id\":$PID}" >/dev/null; J proposal.views)"
+T2=$(grep -o 'name="t2" value="[^"]*"' /tmp/smoke-prop.html | sed 's/.*value="//;s/"$//')
+sleep 3
+check "client accepts" 303 "$(curl -s -o /dev/null -w "%{http_code}" -A 'Mozilla/5.0' --data-urlencode "t2=$T2" --data-urlencode "nome=Rita Sousa" --data-urlencode "answer=aceitar" "$SITE/proposta.php?t=$PTOKEN")"
+check "accepted in the Painel" aceite "$(post -X POST "$BASE?a=proposal_get" -H "X-CSRF-Token: $CSRF" -d "{\"id\":$PID}" >/dev/null; J proposal.status)"
+check "answered proposal frozen" 409 "$(post -X POST "$BASE?a=proposal_save" -H "X-CSRF-Token: $CSRF" -d "{\"id\":$PID,\"title\":\"Outra\"}")"
+check "duplicate as a new draft" 200 "$(post -X POST "$BASE?a=proposal_duplicate" -H "X-CSRF-Token: $CSRF" -d "{\"id\":$PID}")"
+
+# ---- client galleries ----
+check "gallery saved" 200 "$(post -X POST "$BASE?a=gallery_save" -H "X-CSRF-Token: $CSRF" -d '{"title":"Sessão de outono","clientName":"Rita","password":"girassol","allowDownload":true,"allowFavorites":true}')"
+GID=$(J gallery.id)
+GTOKEN=$(J gallery.token)
+check "gallery photo uploaded" 200 "$(curl -s -o /tmp/smoke.json -w "%{http_code}" -b "$JAR" -c "$JAR" -H "X-CSRF-Token: $CSRF" -F gallery=$GID -F 'file=@/tmp/smoke-big.jpg;type=image/jpeg' "$BASE?a=gallery_upload")"
+GPID=$(J photo.id)
+PHOTO="$SITE/galeria-foto.php?g=$GTOKEN&p=$GPID"
+check "draft gallery hidden" 404 "$(curl -s -o /dev/null -w "%{http_code}" "$SITE/galeria.php?t=$GTOKEN")"
+check "draft photo hidden" 403 "$(curl -s -o /dev/null -w "%{http_code}" "$PHOTO&s=t")"
+check "Painel sees the draft photo" 200 "$(curl -s -o /dev/null -w "%{http_code}" -b "$JAR" "$PHOTO&s=t")"
+check "gallery published" 200 "$(post -X POST "$BASE?a=gallery_save" -H "X-CSRF-Token: $CSRF" -d "{\"id\":$GID,\"status\":\"publicada\"}")"
+check "password asked" 1 "$(curl -s "$SITE/galeria.php?t=$GTOKEN" | grep -c 'type="password"')"
+check "photo locked without the password" 403 "$(curl -s -o /dev/null -w "%{http_code}" "$PHOTO&s=w")"
+GJAR="$(mktemp)"
+check "wrong password stays locked" 1 "$(curl -s -c "$GJAR" --data-urlencode 'palavra=errada' "$SITE/galeria.php?t=$GTOKEN&a=entrar" | grep -c 'Palavra-passe incorreta')"
+check "right password unlocks" 303 "$(curl -s -o /dev/null -w "%{http_code}" -c "$GJAR" --data-urlencode 'palavra=girassol' "$SITE/galeria.php?t=$GTOKEN&a=entrar")"
+check "gallery page" 200 "$(curl -s -o /tmp/smoke-gal.html -w "%{http_code}" -b "$GJAR" -A 'Mozilla/5.0' "$SITE/galeria.php?t=$GTOKEN")"
+check "viewer size served" 2048 "$(curl -s -b "$GJAR" "$PHOTO&s=w" -o /tmp/smoke-w.jpg && php -r 'echo getimagesize("/tmp/smoke-w.jpg")[0];')"
+check "favourite needs the page's header" 400 "$(curl -s -o /dev/null -w "%{http_code}" -b "$GJAR" -H 'Content-Type: application/json' -d "{\"photo\":$GPID,\"on\":true}" "$SITE/galeria.php?t=$GTOKEN&a=favorita")"
+check "favourite saved" 200 "$(curl -s -o /tmp/smoke.json -w "%{http_code}" -b "$GJAR" -H 'Content-Type: application/json' -H 'X-Requested-With: galeria' -d "{\"photo\":$GPID,\"on\":true}" "$SITE/galeria.php?t=$GTOKEN&a=favorita")"
+check "favourites counted" 1 "$(J favorites)"
+check "selection sent" 1 "$(curl -s -o /tmp/smoke.json -b "$GJAR" -H 'Content-Type: application/json' -H 'X-Requested-With: galeria' -d '{"note":"Estas!"}' "$SITE/galeria.php?t=$GTOKEN&a=selecao"; J count)"
+check "original downloads as a file" 1 "$(curl -s -D - -o /dev/null -b "$GJAR" "$PHOTO&s=o&dl=1" | grep -ci '^content-disposition: attachment')"
+check "zip of the gallery" PK "$(curl -s -b "$GJAR" "$SITE/galeria.php?t=$GTOKEN&a=zip" | head -c 2)"
+check "Painel sees views and downloads" 2 "$(post -X POST "$BASE?a=gallery_get" -H "X-CSRF-Token: $CSRF" -d "{\"id\":$GID}" >/dev/null; J gallery.downloads)"
+check "activity log" 200 "$(post -X POST "$BASE?a=activity" -H "X-CSRF-Token: $CSRF" -d '{}')"
+check "client actions in the log" 1 "$(php -r '$a = json_decode(file_get_contents("/tmp/smoke.json"), true)["activity"]; echo (int)in_array("galeria_selecao", array_column($a, "action"), true);')"
+check "daily job not on the web" 404 "$(curl -s -o /dev/null -w "%{http_code}" "$SITE/cron.php")"
 check "wrong password 401" 401 "$(post -X POST "$BASE?a=login" -d '{"user":"julia","password":"errado-errado"}')"
 
 # remember-me survives a lost session cookie

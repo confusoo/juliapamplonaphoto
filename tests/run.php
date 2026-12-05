@@ -20,6 +20,17 @@ function fresh_data_dir(): string {
     return $dir;
 }
 
+/** With PAINEL_DB_DSN set (MySQL/MariaDB), every test starts from empty tables. */
+function db_test_fresh(): void {
+    if (!getenv('PAINEL_DB_DSN')) return;
+    $pdo = db();
+    $tables = $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
+    $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
+    foreach ($tables as $t) $pdo->exec("DROP TABLE `$t`");
+    foreach (glob(store_dir() . '/.db-schema-*') ?: [] as $stamp) unlink($stamp);
+    db_reset();
+}
+
 $filter = $argv[1] ?? '';
 $files = glob(__DIR__ . '/test_*.php');
 foreach ($files as $file) {
@@ -30,6 +41,7 @@ foreach ($files as $file) {
     foreach ($tests as $test) {
         fresh_data_dir();
         if (function_exists('store_reset_cache')) store_reset_cache();
+        if (function_exists('db_reset')) { db_reset(); db_test_fresh(); }
         try {
             $test();
             $GLOBALS['passes']++;

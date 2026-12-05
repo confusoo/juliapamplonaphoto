@@ -3,6 +3,7 @@ Options -Indexes
 # Private parts of the repository and the Painel's fallback data folder.
 RedirectMatch 404 ^/(tests|docs|painel-data|admin/lib)(/|$)
 RedirectMatch 404 ^/admin/\.invites-import\.json$
+RedirectMatch 404 ^/cron\.php$
 # Dotfiles (except .well-known for certificates).
 RedirectMatch 404 /\.(?!well-known)
 
@@ -27,6 +28,9 @@ DirectoryIndex index.php index.html
   RewriteRule ^historias/?$ historia.php [L,QSA]
   RewriteRule ^historias/([a-z0-9-]{1,60})/?$ historia.php?s=$1 [L,QSA]
   RewriteRule ^mcp/?$ mcp.php [L,QSA]
+  # Private client pages (the token in the link is the key).
+  RewriteRule ^proposta/([A-Za-z0-9_-]{16,40})/?$ proposta.php?t=$1 [L,QSA]
+  RewriteRule ^galeria/([A-Za-z0-9_-]{16,40})/?$ galeria.php?t=$1 [L,QSA]
 </IfModule>
 
 <IfModule mod_mime.c>

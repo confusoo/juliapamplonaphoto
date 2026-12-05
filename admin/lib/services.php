@@ -33,11 +33,27 @@ const SITE_SERVICES = [
             ['Sessão no restaurante', 'Fotografo no seu espaço, a um ritmo que respeita o serviço da casa.'],
             ['Entrega', 'Recebe as fotos editadas numa galeria online, nos tamanhos de cada plataforma.'],
         ],
+        'prep' => [
+            ['Escolha os pratos', 'Faça uma lista por ordem de prioridade: os mais pedidos, os da casa e os mais bonitos primeiro.'],
+            ['Empratamento de sempre', 'Cada prato sai da cozinha como sairia para a mesa. O que o cliente vê na foto é o que recebe.'],
+            ['Um horário calmo', 'Fora do serviço e, se possível, com luz natural — a meio da manhã ou a meio da tarde.'],
+            ['Espaço pronto', 'Mesas limpas, sala arrumada e os detalhes que fazem a sua casa: a louça, as flores, o balcão.'],
+            ['Onde vão ser usadas', 'Diga se as fotos são para o menu, as apps, o Google ou o Instagram, para saírem nos formatos certos.'],
+        ],
+        'deliverables' => [
+            'Fotografias editadas em alta resolução',
+            'Versões para Uber Eats, Glovo, Bolt Food, Google e Instagram',
+            'Galeria online privada para ver, escolher e descarregar',
+            'Utilização no site, redes sociais, apps de entrega, Google e menus',
+        ],
         'faq' => [
             ['Quanto custa uma sessão para restaurante?', 'Depende do número de pratos e do que precisa: só o menu, o espaço ou a equipa. Peça um orçamento com o número aproximado de pratos e recebe uma proposta à medida.'],
             ['A sessão é feita no restaurante?', 'Sim, no seu espaço, na Margem Sul ou em Lisboa. Combinamos um horário que não atrapalhe o serviço.'],
             ['As fotografias servem para o Uber Eats, Glovo e Bolt Food?', 'Sim. As fotografias são entregues nos formatos de cada plataforma e prontas para o Google e as redes sociais.'],
             ['Onde posso usar as fotografias?', 'No site, nas redes sociais, nas apps de entrega, no Google e nos menus do seu negócio. Outros usos combinam-se no orçamento.'],
+            ['O que tenho de preparar para a sessão?', 'Só os pratos, empratados como sairiam para a mesa, e o espaço arrumado. Nesta página tem um pequeno guia com tudo o que ajuda.'],
+            ['Também fotografa o espaço e a equipa?', 'Sim. Além dos pratos, a sessão pode incluir a sala, a esplanada, os detalhes e retratos da equipa — ótimos para o site, o Google e a imprensa.'],
+            ['Como recebo as fotografias?', 'Numa galeria online privada, onde pode ver as fotografias, marcar as favoritas e descarregar tudo de uma vez.'],
         ],
     ],
     'casais' => [
@@ -114,6 +130,24 @@ const SITE_SERVICES = [
         ],
     ],
 ];
+
+/** A service with the texts edited in the Painel (Site → Serviços) in place of the originals. */
+function services_get(string $slug, ?array $portfolio = null): array {
+    $s = SITE_SERVICES[$slug] + ['prep' => [], 'deliverables' => [], 'estimator' => null];
+    $edited = ($portfolio ?? site_portfolio())['serviceCopy'][$slug] ?? [];
+    foreach (['kicker', 'h1', 'lead', 'includes', 'steps', 'faq', 'prep', 'deliverables', 'estimator'] as $k) {
+        if (!empty($edited[$k])) $s[$k] = $edited[$k];
+    }
+    return $s;
+}
+
+/** Testimonials shown on a service page: that service's first, then the general ones. */
+function services_testimonials(array $portfolio, string $slug = '', int $max = 3): array {
+    $shown = array_values(array_filter((array)($portfolio['testimonials'] ?? []), fn($t) => ($t['visible'] ?? true) !== false));
+    $mine = array_filter($shown, fn($t) => ($t['service'] ?? '') === $slug && $slug !== '');
+    $general = array_filter($shown, fn($t) => ($t['service'] ?? '') === '');
+    return array_slice(array_values($slug === '' ? $shown : array_merge($mine, $general)), 0, $max);
+}
 
 /** Every package's id, for validating prices set in the Painel. */
 function services_package_ids(): array {
