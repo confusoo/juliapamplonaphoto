@@ -44,7 +44,6 @@ export function h(tag, attrs = {}, ...children) {
     if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
     else if (k === 'class') el.className = v;
     else if (k === 'style') for (const [p, val] of Object.entries(v)) { if (val != null) el.style.setProperty(p, val); }
-    else if (k === 'html') el.innerHTML = v;
     else if (PROPS.has(k)) later.push([k, v]);
     else el.setAttribute(k, v === true ? '' : v);
   }

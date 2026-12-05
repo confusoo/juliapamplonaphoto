@@ -4,7 +4,8 @@ set -u
 cd "$(dirname "$0")/.."
 export PAINEL_DATA="$(mktemp -d)"
 PORT=8123
-php -S "localhost:$PORT" >/dev/null 2>&1 &
+# tests/router.php plays the part of .htaccess (clean URLs, private paths).
+php -S "localhost:$PORT" tests/router.php >/dev/null 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null; rm -rf "$PAINEL_DATA"' EXIT
 sleep 1
@@ -145,6 +146,8 @@ check "Painel sees views and downloads" 2 "$(post -X POST "$BASE?a=gallery_get" 
 check "activity log" 200 "$(post -X POST "$BASE?a=activity" -H "X-CSRF-Token: $CSRF" -d '{}')"
 check "client actions in the log" 1 "$(php -r '$a = json_decode(file_get_contents("/tmp/smoke.json"), true)["activity"]; echo (int)in_array("galeria_selecao", array_column($a, "action"), true);')"
 check "daily job not on the web" 404 "$(curl -s -o /dev/null -w "%{http_code}" "$SITE/cron.php")"
+check "README not on the web" 404 "$(curl -s -o /dev/null -w "%{http_code}" "$SITE/README.md")"
+check "Markdown home still served" 200 "$(curl -s -o /dev/null -w "%{http_code}" "$SITE/index.md")"
 check "wrong password 401" 401 "$(post -X POST "$BASE?a=login" -d '{"user":"julia","password":"errado-errado"}')"
 
 # remember-me survives a lost session cookie

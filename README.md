@@ -18,7 +18,7 @@ Abre `https://juliapamplonaphoto.com/admin` no telemóvel ou no computador. No t
 
 ### Onde fica o conteúdo
 
-- **Base de dados MySQL** (`u994880328_painel`, hPanel → Bases de dados): pedidos, clientes, propostas, galerias de clientes, visitas, atividade e definições.
+- **Base de dados MySQL** (hPanel → Bases de dados, a que acaba em `_painel`): pedidos, clientes, propostas, galerias de clientes, visitas, atividade e definições.
 - **`painel-data/`**, no servidor e **fora** de `public_html`: as fotografias, o conteúdo do site (`portfolio.json`), as cópias de segurança e os segredos (hashes das palavras-passe, sessões, convites e as definições da ligação ao MySQL em `db.json`). Os deploys do GitHub nunca lhe tocam e nada disto vai para o Git.
 - O `portfolio.json` do repositório serve só como ponto de partida (na primeira vez) e como reserva se `content.php` falhar.
 
@@ -55,7 +55,11 @@ O site está ligado ao GitHub (`confusoo/juliapamplonaphoto`, branch `main`, rai
 ### Base de dados
 
 - A ligação ao MySQL faz-se uma vez, no servidor: `php cron.php --mysql <base de dados> <utilizador> <palavra-passe>` (por SSH, ou numa tarefa cron de uso único no hPanel, apagada a seguir). Primeiro experimenta a ligação; só se funcionar guarda as definições em `painel-data/db.json` (só o dono as lê) e copia os dados que já existiam. Com dados errados, nada muda.
-- Se mudares a palavra-passe da base de dados no hPanel, corre o mesmo comando com a nova.
+- Se mudares a palavra-passe da base de dados no hPanel, corre o mesmo comando com a nova. Por SSH, na pasta `public_html`, assim a palavra-passe não aparece no ecrã nem fica no histórico:
+
+  ```
+  read -rsp 'Palavra-passe: ' P; echo; php cron.php --mysql <base de dados> <utilizador> "$P"; unset P
+  ```
 - Sem definições (no computador, nos testes) as mesmas tabelas ficam num ficheiro SQLite em `painel-data/painel.sqlite`.
 - `php cron.php --estado` mostra a base de dados em uso e quantos registos tem, sem mudar nada.
 
@@ -64,8 +68,10 @@ O site está ligado ao GitHub (`confusoo/juliapamplonaphoto`, branch `main`, rai
 hPanel → Avançado → Cron Jobs, todos os dias às 06:31 (hora do servidor, UTC: 06:31 em Lisboa no inverno, 07:31 no verão):
 
 ```
-/usr/bin/php /home/u994880328/domains/juliapamplonaphoto.com/public_html/cron.php
+/usr/bin/php /home/<utilizador>/domains/juliapamplonaphoto.com/public_html/cron.php
 ```
+
+`<utilizador>` é o nome da conta na Hostinger (começa por `u` e aparece no caminho dos ficheiros no hPanel).
 
 Apaga o que a política de privacidade manda apagar, faz uma cópia de segurança (ficam as 14 últimas, em **Definições → Sistema e cópias**) e envia o resumo por email, no máximo um por dia. O resultado da última execução aparece no mesmo sítio do Painel.
 

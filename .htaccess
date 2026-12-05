@@ -4,6 +4,8 @@ Options -Indexes
 RedirectMatch 404 ^/(tests|docs|painel-data|admin/lib)(/|$)
 RedirectMatch 404 ^/admin/\.invites-import\.json$
 RedirectMatch 404 ^/cron\.php$
+# Notes for whoever maintains the site (README.md). /index.md is the Markdown home page, rewritten below.
+RedirectMatch 404 ^/(?!index\.md$).*\.md$
 # Dotfiles (except .well-known for certificates).
 RedirectMatch 404 /\.(?!well-known)
 
@@ -54,6 +56,8 @@ DirectoryIndex index.php index.html
   <FilesMatch "\.(css|js|jpg|jpeg|png|webp|gif|svg)$">
     Header set Cache-Control "public, max-age=604800"
   </FilesMatch>
+  # Browsers that have seen the site once only ever use HTTPS with it, for a year.
+  Header always set Strict-Transport-Security "max-age=31536000"
   Header always set X-Content-Type-Options "nosniff"
   Header always set X-Frame-Options "DENY"
   Header always set Referrer-Policy "same-origin"

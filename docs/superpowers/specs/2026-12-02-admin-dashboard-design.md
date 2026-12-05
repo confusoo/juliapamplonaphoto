@@ -66,7 +66,7 @@ Both also suffer from the problem that any GitHub deploy wipes online edits.
 
 ### Where content lives
 
-- **Data folder outside `public_html`**, e.g. `/home/u994880328/domains/juliapamplonaphoto.com/painel-data/`, created by PHP on first run:
+- **Data folder outside `public_html`**, e.g. `/home/<user>/domains/juliapamplonaphoto.com/painel-data/`, created by PHP on first run:
   - `portfolio.json`: same schema as today
   - `users.json`: usernames, `password_hash()` hashes, remember-me token hashes, invite token hashes
   - `photos/`: uploaded images
