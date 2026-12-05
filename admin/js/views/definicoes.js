@@ -213,7 +213,7 @@ async function sistema(body) {
   body.replaceChildren(
     h('div', { class: 'grid-2' },
       panel('Base de dados', { sub: mysql ? 'MySQL na Hostinger, no mesmo servidor do site.' : 'Base de dados local de reserva (SQLite).' },
-        !mysql ? h('p', { class: 'status-line is-warn' }, icon('alert'), h('span', {}, 'O site não encontrou a ligação ao MySQL e está a usar a reserva. Os dados continuam guardados.')) : h('p', { class: 'status-line is-good' }, icon('check'), h('span', {}, 'Ligada')),
+        mysql ? h('p', { class: 'status-line is-good' }, icon('check'), h('span', {}, 'Ligada')) : h('p', { class: 'status-line is-muted' }, icon('lock'), h('span', {}, 'Ainda sem MySQL: os dados ficam num ficheiro na pasta privada do servidor.')),
         facts([[mysql ? 'MySQL' : 'SQLite', s.db.server || '—'], ['Tamanho', `${String(s.db.sizeMb).replace('.', ',')} MB`], ...Object.entries(s.db.tables).map(([k, n]) => [TABLES[k] || k, fmt.num(n)])])),
       panel('Servidor', {},
         facts([['PHP', s.php], ['Servidor web', s.server || '—'], ['Fotografias', s.imaging === 'imagick' ? 'Imagick (melhor qualidade)' : s.imaging === 'gd' ? 'GD' : s.imaging || '—'], ['Envio de email', s.mail ? 'Disponível' : 'Indisponível']]),

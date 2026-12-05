@@ -5,7 +5,12 @@ import { h, icon, fmt } from './core.js';
 const NS = 'http://www.w3.org/2000/svg';
 const s = (tag, attrs = {}, ...children) => {
   const el = document.createElementNS(NS, tag);
-  for (const [k, v] of Object.entries(attrs)) if (v != null && v !== false) el.setAttribute(k, v);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    // Colours given as var(--…) go through CSSOM: presentation attributes don't read custom properties everywhere.
+    if ((k === 'fill' || k === 'stroke') && String(v).startsWith('var(')) el.style.setProperty(k, v);
+    else el.setAttribute(k, v);
+  }
   for (const c of children.flat()) if (c != null) el.append(c.nodeType ? c : document.createTextNode(String(c)));
   return el;
 };
@@ -97,7 +102,7 @@ export function lineChart({ title, sub = '', labels, series, height = 200, forma
     for (let i = 0; i < n; i += every) svg.append(s('text', { x: x(i), y: H - 6, class: 'tick', 'text-anchor': i === 0 ? 'start' : 'middle' }, tick(labels[i])));
     for (const sr of series) {
       const pts = sr.values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`);
-      if (single) svg.append(s('path', { d: `M${x(0)},${y(0)} L${pts.join(' L')} L${x(n - 1)},${y(0)} Z`, class: 'area', style: null, fill: sr.color }));
+      if (single) svg.append(s('path', { d: `M${x(0)},${y(0)} L${pts.join(' L')} L${x(n - 1)},${y(0)} Z`, class: 'area', fill: sr.color }));
       svg.append(s('polyline', { points: pts.join(' '), class: 'line', stroke: sr.color }));
     }
     // End dots and labels (labels only when they don't collide).

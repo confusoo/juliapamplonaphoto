@@ -231,13 +231,15 @@ async function servicesView(slugParam) {
   const slug = slugs.includes(slugParam) ? slugParam : slugs[0];
   const svc = serviceData[slug];
   const cur = {};
-  for (const k of Object.keys(svc.original)) cur[k] = JSON.parse(JSON.stringify(svc.saved[k] ?? svc.original[k]));
+  // An empty `saved` arrives as a JSON array, where `saved.includes` would be Array.prototype.includes: read own keys only.
+  const saved = svc.saved && !Array.isArray(svc.saved) ? svc.saved : {};
+  for (const k of Object.keys(svc.original)) cur[k] = structuredClone(Object.hasOwn(saved, k) && saved[k] != null ? saved[k] : svc.original[k]);
   const initial = JSON.stringify(cur);
   setGuard(() => (JSON.stringify(cur) !== initial ? 'Há alterações nesta página de serviço que ainda não foram guardadas.' : ''));
 
   const tabs = h('div', { class: 'tabs', role: 'tablist' }, ...slugs.map((s) => h('a', { role: 'tab', href: `#/site/servicos/${s}`, 'aria-selected': String(s === slug), class: s === slug ? 'is-active' : '' }, serviceData[s].name)));
   const same = (k) => JSON.stringify(cur[k]) === JSON.stringify(svc.original[k]);
-  const resetBtn = (k, redraw) => same(k) ? null : h('button', { type: 'button', class: 'link-btn', onclick: () => { cur[k] = JSON.parse(JSON.stringify(svc.original[k])); redraw(); } }, 'Repor original');
+  const resetBtn = (k, redraw) => same(k) ? null : h('button', { type: 'button', class: 'link-btn', onclick: () => { cur[k] = structuredClone(svc.original[k]); redraw(); } }, 'Repor original');
 
   const textField = (k, label, max, hint, rows = 1) => {
     const wrap = h('div', { class: 'copy-field' });

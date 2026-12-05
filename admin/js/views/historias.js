@@ -9,7 +9,8 @@ const P = () => state.portfolio;
 const byId = (id) => P().projects.find((p) => p.id === id);
 const services = () => Object.entries(state.meta?.services || {}).filter(([k]) => k !== 'outro').map(([k, s]) => [k, s.name]);
 
-export function mount(el, route) { root = el; show(route); }
+let ctxRef = null;
+export function mount(el, route, ctx) { root = el; ctxRef = ctx; show(route); }
 export function update(route) { show(route); }
 export function unmount() { off?.(); off = null; setGuard(null); }
 
@@ -154,7 +155,7 @@ function editor(story) {
       slug.value = body.slug;
       syncUpload();
       toast(published ? 'História publicada' : 'Rascunho guardado');
-      if (first || (story && story.slug !== body.slug)) { setGuard(null); history.replaceState(null, '', `#/historias/${encodeURIComponent(body.slug)}`); }
+      if (first || (story && story.slug !== body.slug)) { setGuard(null); const to = `#/historias/${encodeURIComponent(body.slug)}`; if (ctxRef?.replace) ctxRef.replace(to); else history.replaceState(null, '', to); }
       viewLink.hidden = !published;
       viewLink.href = `/historias/${body.slug}`;
     } catch (ex) {

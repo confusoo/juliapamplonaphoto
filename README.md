@@ -21,7 +21,9 @@ Os segredos (hashes das palavras-passe, sessões e convites) também ficam em `p
 
 - `content.php`: conteúdo atual da galeria (lido pelo `script.js`).
 - `photo.php?f=…`: fotografias enviadas pelo Painel.
-- `admin/`: o Painel (`index.php`, `app.js`, `app.css`, `api.php`, `lib/`).
+- `admin/`: o Painel. `index.php` (a página), `js/` (a aplicação em módulos: `main.js` com a navegação, `core.js`, `charts.js`, `palette.js` e uma vista por secção em `js/views/`), `app.css`, `api.php` e `lib/` (o servidor).
+  Os módulos são servidos num caminho com versão (`/admin/js/v<hash>/…`, regra em `admin/.htaccess`), por isso cada publicação chega inteira ao navegador.
+- O Painel instala-se como aplicação no telemóvel (Partilhar, Adicionar ao ecrã principal): `admin/manifest.webmanifest`, `admin/sw.js` (guarda só os ficheiros da aplicação, nunca os dados) e `admin/offline.html`.
 
 ### Primeiras palavras-passe
 
@@ -50,12 +52,16 @@ O site está ligado ao GitHub (`confusoo/juliapamplonaphoto`, branch `main`, rai
 ## Desenvolvimento e testes
 
 ```
-php tests/run.php            # testes PHP (store, auth, endpoints, uploads)
+php tests/run.php            # testes PHP (store, auth, pedidos, propostas, galerias, uploads)
 bash tests/http_smoke.sh     # API de ponta a ponta com php -S
-python3 tests/e2e_phone.py   # telemóvel 390×844 com Playwright (CHROME=/caminho/para/chrome)
+node tests/e2e_phone.js      # telemóvel 390×844 num navegador a sério (Playwright + Chromium; CHROME=/caminho para outro)
 ```
 
-Pré-visualizar localmente: `PAINEL_DATA=/tmp/painel php -S localhost:8000` e abre `http://localhost:8000`.
+O teste no telemóvel percorre o Painel como a Júlia: convite, fotografias (enviar, descrever, trocar, capa, ordenar, esconder, apagar e anular, sem internet), um pedido do site respondido com proposta e aceite pelo cliente, uma galeria publicada com a seleção do cliente, e o Painel instalado a abrir sem internet.
+
+Para ver o Painel com dados de exemplo (nomes inventados): `PAINEL_DATA=/tmp/demo php tests/seed_demo.php` e depois `PAINEL_DATA=/tmp/demo php -S localhost:8000 tests/router.php`.
+
+Pré-visualizar localmente: `PAINEL_DATA=/tmp/painel php -S localhost:8000 tests/router.php` e abre `http://localhost:8000` (o `router.php` faz o papel do `.htaccess`).
 
 ## Serviços e pedidos de orçamento
 

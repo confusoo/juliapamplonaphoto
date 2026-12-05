@@ -36,6 +36,8 @@ export function adopt(data) {
 const PROPS = new Set(['value', 'checked', 'indeterminate']);
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
+  // A photo whose file is gone shows its frame's placeholder instead of the browser's broken-image icon.
+  if (tag === 'img') el.addEventListener('error', () => el.classList.add('is-broken'), { once: true });
   const later = [];
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v === false || v == null) continue;

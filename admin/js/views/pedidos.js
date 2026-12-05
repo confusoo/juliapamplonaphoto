@@ -15,6 +15,7 @@ let view = localStorage.getItem('painel:pedidos:view') || (matchMedia('(max-widt
 
 export async function mount(el, route, ctx) {
   root = el; ctxRef = ctx;
+  ctx?.refreshCounts?.(); // the tab badge agrees with the list
   const search = input({ type: 'search', placeholder: 'Procurar nome, email, negócio…', 'aria-label': 'Procurar pedidos', value: filters.q });
   search.addEventListener('input', debounce(() => { filters.q = search.value.trim(); load(); }, 250));
   const service = select([['', 'Todos os serviços'], ...Object.entries(state.meta?.services || {}).map(([k, v]) => [k, v.name])], filters.service, { 'aria-label': 'Filtrar por serviço' });
@@ -135,9 +136,9 @@ function list() {
     h('tbody', {}, ...rows.map((l) => h('tr', { class: l.status === 'novo' ? 'is-new' : '', onclick: (e) => { if (!e.target.closest('a')) location.hash = `#/pedidos/${l.id}`; } },
       h('td', {}, h('a', { href: `#/pedidos/${l.id}`, class: 'row-title' }, l.business || l.name), h('span', { class: 'row-sub' }, `${l.business ? l.name + ', ' : ''}${serviceName(l.service)}`)),
       h('td', {}, pill(leadStatus(l.status), LEAD_TONE[l.status])),
-      h('td', { class: 'num' }, l.quote ? fmt.eur(l.quote) : '—'),
-      h('td', { class: 'nowrap' }, fmt.rel(l.created)),
-      h('td', {}, followChip(l) || '—')))))) : empty('Nenhum pedido neste estado.');
+      h('td', { class: 'num', 'data-label': 'Valor' }, l.quote ? fmt.eur(l.quote) : '—'),
+      h('td', { class: 'nowrap', 'data-label': 'Recebido' }, fmt.rel(l.created)),
+      h('td', {}, followChip(l))))))) : empty('Nenhum pedido neste estado.');
   return h('div', {}, bar, table);
 }
 
@@ -275,7 +276,7 @@ function drawLead(d, lead) {
 
   d.body.replaceChildren(
     head, actions, factsEl,
-    lead.message ? h('section', { class: 'detail-section' }, h('h4', {}, 'Mensagem'), h('p', { class: 'message' }, lead.message)) : null,
+    lead.message ? h('section', { class: 'detail-section' }, h('h4', {}, 'Mensagem'), h('p', { class: 'message' }, lead.message)) : '',
     h('section', { class: 'detail-section' }, h('h4', {}, 'Negócio'), deal),
     h('section', { class: 'detail-section' }, linked),
     h('section', { class: 'detail-section' }, h('h4', {}, 'Notas e histórico'), h('div', { class: 'note-box' }, note, addNote), timeline),

@@ -13,6 +13,10 @@ if (preg_match('#^/pedir-orcamento/?$#', $path)) { require $root . '/orcamento.p
 if (preg_match('#^/mcp/?$#', $path)) { require $root . '/mcp.php'; return true; }
 if (preg_match('#^/proposta/([A-Za-z0-9_-]{16,40})/?$#', $path, $m)) { $_GET['t'] = $m[1]; require $root . '/proposta.php'; return true; }
 if (preg_match('#^/galeria/([A-Za-z0-9_-]{16,40})/?$#', $path, $m)) { $_GET['t'] = $m[1]; require $root . '/galeria.php'; return true; }
+if (preg_match('#^/admin/js/v[0-9a-f]{8}/([a-z0-9/_-]+\.js)$#', $path, $m) && is_file($root . '/admin/js/' . $m[1])) {
+    header('Content-Type: text/javascript; charset=utf-8'); header('Cache-Control: no-cache'); readfile($root . '/admin/js/' . $m[1]); return true;
+}
+if (str_ends_with($path, '.webmanifest') && is_file($root . $path)) { header('Content-Type: application/manifest+json'); readfile($root . $path); return true; }
 if ($path === '/cron.php' || preg_match('#^/(tests|docs|painel-data|admin/lib)(/|$)#', $path) || preg_match('#/\.(?!well-known)#', $path)) { http_response_code(404); return true; }
 if ($path === '/sitemap.xml') { require $root . '/sitemap.php'; return true; }
 if ($path === '/' || $path === '/index.php') { require $root . '/index.php'; return true; }

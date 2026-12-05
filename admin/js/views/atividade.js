@@ -92,5 +92,5 @@ function draw() {
     groups.length
       ? h('div', { class: 'activity' }, ...groups.map((g) => h('section', { class: 'activity-day' }, h('h2', { class: 'day-title' }, g.title), h('ul', { class: 'feed is-full' }, ...g.list.map(row)))))
       : empty(items.length ? 'Nada deste tipo nas entradas carregadas.' : 'Ainda sem atividade.', items.length && !done ? 'Carrega entradas mais antigas para procurar mais.' : ''),
-    moreBtn ? h('div', { class: 'load-more' }, moreBtn) : null);
+    moreBtn ? h('div', { class: 'load-more' }, moreBtn) : '');
 }

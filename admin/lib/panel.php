@@ -191,7 +191,7 @@ function panel_service_texts(?array $portfolio = null): array {
         $saved = is_array($p['serviceCopy'][$slug] ?? null) ? $p['serviceCopy'][$slug] : [];
         $original = [];
         foreach (['kicker', 'h1', 'lead', 'includes', 'steps', 'prep', 'deliverables', 'faq'] as $k) $original[$k] = $s[$k] ?? ($k === 'kicker' || $k === 'h1' || $k === 'lead' ? '' : []);
-        $out[$slug] = ['name' => $s['name'], 'path' => $s['path'], 'original' => $original, 'saved' => $saved];
+        $out[$slug] = ['name' => $s['name'], 'path' => $s['path'], 'original' => $original, 'saved' => (object)$saved];
     }
     return $out;
 }

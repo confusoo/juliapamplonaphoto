@@ -110,13 +110,13 @@ function drawHead() {
       publish] }),
     h('dl', { class: 'gal-facts' },
       ...[
-        ['Fotografias', `${fmt.num(g.photos.length)}${g.sizeMb ? `, ${fmt.num(g.sizeMb)} MB` : ''}`],
+        ['Fotografias', fmt.num(g.photos.length), g.sizeMb ? `${fmt.num(g.sizeMb)} MB` : ''],
         ['Favoritas', fmt.num(g.favorites)],
-        ['Visitas', g.views ? `${fmt.num(g.views)}${g.lastViewed ? `, a última ${fmt.rel(g.lastViewed)}` : ''}` : 'Ainda não aberta'],
+        ['Visitas', g.views ? fmt.num(g.views) : 'Ainda não aberta', g.views && g.lastViewed ? `a última ${fmt.rel(g.lastViewed)}` : ''],
         ['Descargas', fmt.num(g.downloads)],
         ['Disponível até', g.expiresOn ? fmt.date(g.expiresOn) : 'Sem data'],
         ['Acesso', g.hasPassword ? 'Com palavra-passe' : 'Só com o link'],
-      ].flatMap(([k, v]) => [h('div', {}, h('dt', {}, k), h('dd', {}, v))])));
+      ].map(([k, v, note]) => h('div', {}, h('dt', {}, k), h('dd', {}, v, note ? h('small', {}, note) : '')))));
 }
 
 function drawTabs() {

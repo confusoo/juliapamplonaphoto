@@ -1,0 +1,20 @@
+# Painel: versioned module URLs, the web app manifest and the service worker.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # /admin/js/v<hash>/main.js → /admin/js/main.js (the hash changes on every deploy)
+  RewriteRule ^js/v[0-9a-f]{8}/([a-z0-9/_-]+\.js)$ /admin/js/$1 [L,E=PAINEL_V:1]
+</IfModule>
+<IfModule mod_mime.c>
+  AddType application/manifest+json .webmanifest
+  AddType text/javascript .js
+</IfModule>
+<IfModule mod_headers.c>
+  Header set Cache-Control "public, max-age=31536000, immutable" env=PAINEL_V
+  Header set Cache-Control "public, max-age=31536000, immutable" env=REDIRECT_PAINEL_V
+  <FilesMatch "^(sw\.js|manifest\.webmanifest|offline\.html)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <FilesMatch "^sw\.js$">
+    Header set Service-Worker-Allowed "/admin/"
+  </FilesMatch>
+</IfModule>

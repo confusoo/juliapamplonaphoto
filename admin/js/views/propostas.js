@@ -4,10 +4,10 @@ import {
   field, input, textarea, select, PROPOSAL_TONE, copy, mailtoUrl, firstName, setGuard, addDays, plural, emit,
 } from '../core.js';
 
-let root, filter = 'all';
+let root, ctxRef = null, filter = 'all';
 
-export async function mount(el, route) {
-  root = el;
+export async function mount(el, route, ctx) {
+  root = el; ctxRef = ctx;
   await show(route);
 }
 export async function update(route) { await show(route); }
@@ -39,15 +39,15 @@ async function listView() {
       h('tbody', {}, ...rows.map((p) => h('tr', { onclick: (e) => { if (!e.target.closest('a')) location.hash = `#/propostas/${p.id}`; } },
         h('td', {}, h('a', { class: 'row-title', href: `#/propostas/${p.id}` }, p.title), h('span', { class: 'row-sub' }, p.clientName || 'Sem cliente')),
         h('td', {}, pill(statuses[p.status] || p.status, PROPOSAL_TONE[p.status]), p.views ? h('span', { class: 'row-sub' }, `aberta ${plural(p.views, 'vez', 'vezes')}`) : null, p.expired ? h('span', { class: 'row-sub is-warn' }, 'expirou') : null),
-        h('td', { class: 'num' }, fmt.eur(p.total)),
-        h('td', { class: 'nowrap' }, p.validUntil ? fmt.day(p.validUntil) : '—'),
-        h('td', { class: 'nowrap' }, fmt.rel(p.updated))))))) : empty(all.length ? 'Nenhuma proposta neste estado.' : 'Ainda sem propostas.',
+        h('td', { class: 'num', 'data-label': 'Total' }, fmt.eur(p.total)),
+        h('td', { class: 'nowrap', 'data-label': 'Válida até' }, p.validUntil ? fmt.day(p.validUntil) : '—'),
+        h('td', { class: 'nowrap', 'data-label': 'Atualizada' }, fmt.rel(p.updated))))))) : empty(all.length ? 'Nenhuma proposta neste estado.' : 'Ainda sem propostas.',
       all.length ? '' : 'Cria uma a partir de um pedido (botão «Nova proposta» no pedido) para vir já preenchida, ou começa aqui.',
       all.length ? null : btn('Nova proposta', { kind: 'ink', ic: 'plus', href: '#/propostas/nova' }));
     root.replaceChildren(
       pageHead('Propostas', { sub: all.length ? `${plural(waiting.length, 'à espera de resposta', 'à espera de resposta')}${accepted ? `, ${fmt.eur(accepted)} aceites` : ''}` : null,
         actions: [btn('Nova proposta', { kind: 'ink', ic: 'plus', href: '#/propostas/nova' })] }),
-      all.length ? chips : null, table);
+      all.length ? chips : '', table);
   };
   draw();
 }
@@ -73,7 +73,7 @@ async function editor(key, query) {
     }
   } catch (e) { root.replaceChildren(loadError(e, () => editor(key, query))); return; }
   draft.items = (draft.items || []).map((it) => ({ ...it }));
-  let saved = p ? snapshot(draft) : '';
+  let saved = snapshot(draft); // a new draft only counts as changed once something is typed
   const locked = p && ['aceite', 'recusada'].includes(p.status);
   const dirty = () => !locked && snapshot(draft) !== saved;
   setGuard(() => (dirty() ? 'Há alterações nesta proposta que ainda não foram guardadas.' : ''));
@@ -86,8 +86,8 @@ async function editor(key, query) {
   const sync = () => {
     const t = total(draft);
     totalsEl.replaceChildren(
-      t.discount ? h('p', {}, h('span', {}, 'Subtotal'), h('span', {}, fmt.eur(t.sub))) : null,
-      t.discount ? h('p', {}, h('span', {}, 'Desconto'), h('span', {}, `−${fmt.eur(t.discount)}`)) : null,
+      t.discount ? h('p', {}, h('span', {}, 'Subtotal'), h('span', {}, fmt.eur(t.sub))) : '',
+      t.discount ? h('p', {}, h('span', {}, 'Desconto'), h('span', {}, `−${fmt.eur(t.discount)}`)) : '',
       h('p', { class: 'totals-main' }, h('span', {}, 'Total'), h('strong', {}, fmt.eur(t.total))));
     preview.replaceChildren(
       h('p', { class: 'paper-kicker' }, `Proposta de ${business?.name || 'Júlia Pamplona'}`),
@@ -95,7 +95,7 @@ async function editor(key, query) {
       h('p', { class: 'paper-to' }, draft.clientName ? `Para ${draft.clientName}` : 'Para —'),
       h('ul', { class: 'paper-lines' }, ...draft.items.filter((it) => it.name).map((it) => h('li', {}, h('span', {}, it.name), h('span', {}, (Number(it.price) || 0) * (Number(it.qty) || 1) ? fmt.eur((Number(it.price) || 0) * (Number(it.qty) || 1)) : 'Incluído')))),
       h('p', { class: 'paper-total' }, h('span', {}, 'Total'), h('span', {}, fmt.eur(t.total))));
-    saveBar.hidden = !dirty();
+    saveBar.hidden = !(dirty() || !p); // a new draft can be saved as it is
   };
 
   const bind = (el, key, num = false) => {
@@ -155,8 +155,8 @@ async function editor(key, query) {
     catch (e) { fail(e); }
   });
 
-  // Status and history (saved proposals)
-  const history = p ? h('ol', { class: 'timeline is-compact' },
+  // Status and history (saved proposals), rebuilt on every render so it follows sends and answers.
+  const timeline = () => p ? h('ol', { class: 'timeline is-compact' },
     p.answeredAt ? h('li', { class: 'tl-item' }, h('span', { class: 'tl-ic' }, icon(p.status === 'aceite' ? 'check' : 'x')), h('div', { class: 'tl-body' }, h('p', {}, `${p.status === 'aceite' ? 'Aceite' : 'Recusada'} por ${p.answerName}`), p.answerNote ? h('p', { class: 'tl-note' }, p.answerNote) : null, h('p', { class: 'tl-meta' }, fmt.dateTime(p.answeredAt)))) : null,
     p.viewedAt ? h('li', { class: 'tl-item' }, h('span', { class: 'tl-ic' }, icon('eye')), h('div', { class: 'tl-body' }, h('p', {}, `Aberta pelo cliente ${plural(p.views, 'vez', 'vezes')}`), h('p', { class: 'tl-meta' }, `Primeira vez ${fmt.dateTime(p.viewedAt)}`))) : null,
     p.sentAt ? h('li', { class: 'tl-item' }, h('span', { class: 'tl-ic' }, icon('send')), h('div', { class: 'tl-body' }, h('p', {}, 'Enviada'), h('p', { class: 'tl-meta' }, fmt.dateTime(p.sentAt)))) : null,
@@ -170,13 +170,17 @@ async function editor(key, query) {
       const r = await api('proposal_save', body);
       saved = snapshot(draft);
       toast('Proposta guardada');
-      if (!p) { setGuard(null); location.replace(`#/propostas/${r.proposal.id}`); return r.proposal; }
+      const created = !p;
       p = r.proposal;
-      sync();
+      if (created) {
+        // Stay in this editor (a send sheet may be open over it): only the address changes.
+        if (ctxRef?.replace) ctxRef.replace(`#/propostas/${p.id}`); else window.history.replaceState(null, '', `#/propostas/${p.id}`);
+        render();
+      } else sync();
       return p;
     } catch (e) { fail(e); return null; } finally { if (btnEl) btnEl.disabled = false; }
   }
-  saveBar.append(h('span', {}, 'Alterações por guardar'), btn('Guardar', { kind: 'ink', onclick: save }));
+  saveBar.append(h('span', {}, 'Alterações por guardar'), btn('Guardar', { kind: 'lime', onclick: save }));
 
   const banner = locked
     ? h('div', { class: `banner ${p.status === 'aceite' ? 'is-good' : ''}` }, icon(p.status === 'aceite' ? 'check' : 'alert'),
@@ -229,7 +233,7 @@ async function editor(key, query) {
       } }, icon('trash'), 'Apagar proposta')) : null;
     root.replaceChildren(
       pageHead(p ? p.title : 'Nova proposta', { back: { href: '#/propostas', label: 'Propostas' }, sub: p?.clientName || null, actions }),
-      banner,
+      banner || '',
       h('div', { class: 'editor-grid' },
         h('div', { class: 'editor-form' },
           h('section', { class: 'panel' }, h('div', { class: 'panel-head' }, h('h2', {}, 'Para quem')),
@@ -247,11 +251,10 @@ async function editor(key, query) {
         h('aside', { class: 'editor-side' },
           h('div', { class: 'side-sticky' },
             h('p', { class: 'side-label' }, 'Assim vê o cliente'), preview,
-            history ? h('div', { class: 'side-history' }, h('p', { class: 'side-label' }, 'Histórico'), history) : null,
+            p ? h('div', { class: 'side-history' }, h('p', { class: 'side-label' }, 'Histórico'), timeline()) : null,
             more))),
       saveBar);
     sync();
   }
   render();
-  if (!p) saveBar.hidden = false;
 }

@@ -1,5 +1,5 @@
 // Sign in, accept an invitation, change password, invitation link for the other person.
-import { h, api, adopt, state, toast, sheet, btn, copy } from './core.js';
+import { h, api, adopt, state, boot, toast, sheet, btn, copy, imgSrc } from './core.js';
 
 const brand = () => h('span', { class: 'brand', 'aria-label': 'j/p.' }, 'j', h('span', { class: 'brand-slash' }, '/'), 'p', h('span', { class: 'brand-dot' }, '.'));
 
@@ -14,7 +14,9 @@ function pwField(id, autocomplete, label) {
 }
 
 function authShell(...content) {
-  return h('main', { class: 'auth' },
+  // On a computer the sign-in sits beside the photo on the front page of the site.
+  const photo = boot.hero ? { '--auth-photo': `url("${imgSrc(boot.hero).replace(/["\\]/g, '')}")` } : null;
+  return h('main', { class: 'auth', style: photo },
     h('section', { class: 'auth-card' }, brand(), ...content),
     h('p', { class: 'auth-foot' }, 'Painel de juliapamplonaphoto.com'));
 }

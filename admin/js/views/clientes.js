@@ -46,8 +46,8 @@ function draw() {
       h('td', {}, h('a', { class: 'row-title', href: `#/clientes/${c.id}` }, c.name), c.business ? h('span', { class: 'row-sub' }, c.business) : null),
       h('td', {}, c.email ? h('span', { class: 'row-sub' }, c.email) : null, c.phone ? h('span', { class: 'row-sub' }, c.phone) : null),
       h('td', {}, c.city || '—'),
-      h('td', { class: 'num' }, String(c.leads)), h('td', { class: 'num' }, String(c.proposals)), h('td', { class: 'num' }, String(c.galleries)),
-      h('td', { class: 'num' }, c.value ? fmt.eur(c.value) : '—')))))));
+      h('td', { class: 'num', 'data-label': 'Pedidos' }, String(c.leads)), h('td', { class: 'num', 'data-label': 'Propostas' }, String(c.proposals)), h('td', { class: 'num', 'data-label': 'Galerias' }, String(c.galleries)),
+      h('td', { class: 'num', 'data-label': 'Aceite' }, c.value ? fmt.eur(c.value) : '—')))))));
 }
 
 async function openClient(key) {

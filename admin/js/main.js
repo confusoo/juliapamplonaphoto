@@ -52,7 +52,7 @@ function applyTheme(t = themeNow()) {
   const root = document.documentElement;
   if (t === 'auto') delete root.dataset.theme; else root.dataset.theme = t;
   const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0e1513' : '#17211e');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#131c19' : '#f0f3eb');
   document.cookie = `painel_tema=${t}; path=/admin; max-age=31536000; samesite=lax${location.protocol === 'https:' ? '; secure' : ''}`;
 }
 export function setTheme(t) { localStorage.setItem('painel:theme', t); applyTheme(t); }
@@ -121,13 +121,20 @@ function paintCounts() {
   if ('setAppBadge' in navigator) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
 }
 
+let countsAt = 0;
 async function refreshCounts() {
+  countsAt = Date.now();
   try { state.counts = await api('counts'); paintCounts(); } catch { /* next time */ }
 }
 
 // ---------- router ----------
 const current = { section: null, mod: null, hash: '' };
-const ctx = { go: (hash) => { location.hash = hash; }, palette: () => palette(), refreshCounts, setTheme, themeNow, toggleTheme };
+const ctx = {
+  go: (hash) => { location.hash = hash; },
+  // A view that changes its own address without reloading (a draft saved for the first time) tells the router.
+  replace: (hash) => { history.replaceState(null, '', hash); current.hash = location.hash; },
+  palette: () => palette(), refreshCounts, setTheme, themeNow, toggleTheme,
+};
 
 function parse() {
   const raw = location.hash.replace(/^#\/?/, '');
@@ -150,6 +157,7 @@ async function doRoute() {
     setGuard(null);
   }
   setActive(r.section, r.params[0]);
+  if (leavingSection && Date.now() - countsAt > 15000) refreshCounts(); // badges stay fresh while moving around
   if (current.section === r.section && current.mod?.update) {
     current.hash = r.hash;
     await current.mod.update(r, ctx);
