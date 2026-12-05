@@ -335,6 +335,7 @@ function panel_daily(?int $now = null): array {
         try { $log[] = "$name: " . $fn(); }
         catch (Throwable $e) { $log[] = "$name: ERRO " . $e->getMessage(); error_log("cron $name: " . $e->getMessage()); }
     };
+    $step('base de dados', fn() => panel_db_line());
     $step('pedidos guardados durante falhas', fn() => leads_import_spool() . ' importados');
     $step('pedidos antigos (privacidade)', fn() => leads_expire($now) . ' apagados');
     $step('visitas antigas', fn() => stats_expire($now) . ' linhas apagadas');
@@ -388,12 +389,27 @@ function panel_digest_text(?int $now = null): array {
 }
 
 function panel_send_digest(?int $now = null): string {
+    $now ??= time();
     $to = (string)(leads_settings()['leadsEmail'] ?? '');
     if ($to === '') return 'sem email definido';
+    // At most one summary a day, however many times the job runs.
+    $today = gmdate('Y-m-d', $now);
+    if (settings_get('digestSentOn') === $today) return 'já enviado hoje';
     $s = panel_digest_settings();
     $d = panel_digest_text($now);
     if (!(($s['daily'] && $d['hasNews']) || ($s['weekly'] && $d['weekly']))) return 'nada a enviar';
     $subject = ($d['weekly'] ? 'Resumo da semana' : 'Resumo do dia') . ' — Painel Júlia Pamplona';
     $body = "Bom dia!\n\n" . $d['text'] . "Abrir o painel: " . SITE_URL . "/admin/\n\n(Para deixar de receber, desliga os resumos em Definições.)\n";
-    return leads_mail($to, $subject, $body) ? 'enviado' : 'não enviado';
+    if (!leads_mail($to, $subject, $body)) return 'não enviado';
+    settings_set('digestSentOn', $today);
+    return 'enviado';
+}
+
+/** The database in one line, for the cron output in hPanel. */
+function panel_db_line(): string {
+    $i = db_info();
+    $t = $i['tables'];
+    $kind = $i['driver'] === 'mysql' ? trim('MySQL ' . $i['server']) : 'SQLite (ficheiro na pasta privada)';
+    return "$kind, {$t['leads']} pedidos, {$t['clients']} clientes, {$t['proposals']} propostas, {$t['galleries']} galerias, "
+        . "{$t['hits']} linhas de visitas, {$i['sizeMb']} MB";
 }

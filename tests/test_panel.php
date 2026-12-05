@@ -121,6 +121,33 @@ function test_panel_settings_and_digest() {
     eq(panel_send_digest($monday), 'sem email definido');
 }
 
+function test_panel_digest_goes_out_once_a_day() {
+    ok(leads_set_email('julia@example.pt'));
+    $monday = strtotime('next monday 08:00 UTC');
+    panel_lead(['name' => 'Nova'], $monday - 3600);
+    $GLOBALS['test_outbox'] = [];
+    try {
+        eq(panel_send_digest($monday), 'enviado');
+        eq(panel_send_digest($monday + 3600), 'já enviado hoje', 'a second run the same day sends nothing');
+        eq(count($GLOBALS['test_outbox']), 1);
+        eq($GLOBALS['test_outbox'][0]['to'], 'julia@example.pt');
+        ok(str_starts_with($GLOBALS['test_outbox'][0]['subject'], 'Resumo da semana'));
+        ok(str_contains($GLOBALS['test_outbox'][0]['text'], 'Nova'));
+        panel_lead(['name' => 'Outra'], $monday + 86400 - 3600);
+        eq(panel_send_digest($monday + 86400), 'enviado', 'the next day sends again');
+        eq(count($GLOBALS['test_outbox']), 2);
+    } finally {
+        unset($GLOBALS['test_outbox']);
+    }
+}
+
+function test_panel_db_line() {
+    panel_lead();
+    $line = panel_db_line();
+    ok(str_starts_with($line, db_is_mysql() ? 'MySQL' : 'SQLite'), $line);
+    ok(str_contains($line, '1 pedidos'), $line);
+}
+
 function test_panel_backup_keeps_fourteen_and_exports() {
     panel_lead();
     for ($i = 0; $i < 3; $i++) panel_backup_now();

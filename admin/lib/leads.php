@@ -300,7 +300,14 @@ function leads_mail_headers(string $replyTo = ''): array {
 
 /** Send a plain-text email from the site. Returns true if handed to the mailer. */
 function leads_mail(string $to, string $subject, string $text, string $replyTo = ''): bool {
-    if ($to === '' || !function_exists('mail') || getenv('PAINEL_TEST')) return false;
+    if ($to === '') return false;
+    if (getenv('PAINEL_TEST')) {
+        // Tests never send mail. A test that sets $GLOBALS['test_outbox'] to an array sees what would go out.
+        if (!is_array($GLOBALS['test_outbox'] ?? null)) return false;
+        $GLOBALS['test_outbox'][] = ['to' => $to, 'subject' => $subject, 'text' => $text];
+        return true;
+    }
+    if (!function_exists('mail')) return false;
     $host = parse_url(SITE_URL, PHP_URL_HOST) ?: 'juliapamplonaphoto.com';
     return @mail($to, mb_encode_mimeheader($subject, 'UTF-8'), $text, implode("\r\n", leads_mail_headers($replyTo)), "-fno-reply@$host");
 }
