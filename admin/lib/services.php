@@ -1,6 +1,6 @@
 <?php
 // The service pages (/fotografia-restaurantes, …): texts, packages and questions.
-// Starting prices are set in the Painel (Pedidos → Preços) and stored with the portfolio.
+// Starting prices are set in the Painel (Site → Preços) and stored with the portfolio.
 require_once __DIR__ . '/site.php';
 
 const SITE_SERVICES = [
@@ -163,6 +163,15 @@ function services_price(array $portfolio, string $packageId): ?int {
 }
 
 function services_url(string $slug): string { return SITE_URL . SITE_SERVICES[$slug]['path']; }
+
+/** The restaurant calculator: base + per dish, plus the space and the team when chosen. */
+function services_estimate(array $est, int $dishes, bool $space = false, bool $team = false): int {
+    return (int)($est['base'] ?? 0) + (int)($est['perDish'] ?? 0) * max(1, $dishes)
+        + ($space ? (int)($est['space'] ?? 0) : 0) + ($team ? (int)($est['team'] ?? 0) : 0);
+}
+
+/** 1640 -> "1 640 €" with non-breaking spaces, as the calculator's script writes it. */
+function services_eur(int $n): string { return number_format($n, 0, ',', "\u{00A0}") . "\u{00A0}€"; }
 
 /** "*texto*" -> <em>texto</em>, everything else escaped. */
 function services_em(string $text): string {

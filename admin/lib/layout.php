@@ -4,6 +4,11 @@ require_once __DIR__ . '/services.php';
 
 function layout_e($s): string { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 
+/** "/estimativa.js" -> "/estimativa.js?v=…", changing whenever that file changes (they are cached for a week). */
+function layout_asset(string $path): string {
+    return $path . '?v=' . substr(md5((string)@filemtime(dirname(__DIR__, 2) . $path)), 0, 8);
+}
+
 /**
  * $o: title, description, path, body (HTML), ld (array|null), current (path), noindex (bool),
  *     image (absolute URL, for og:image), scripts (list of /paths)
@@ -12,7 +17,6 @@ function layout_page(array $o): string {
     $e = 'layout_e';
     $url = SITE_URL . ($o['path'] ?? '/');
     $current = $o['current'] ?? ($o['path'] ?? '');
-    $v = substr(md5((string)@filemtime(dirname(__DIR__, 2) . '/styles.css')), 0, 8);
     $cur = fn(string $path) => $current === $path ? ' aria-current="page"' : '';
     $head = '<meta charset="utf-8">'
         . '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -36,10 +40,10 @@ function layout_page(array $o): string {
     $head .= '<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">'
         . '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
         . '<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap" rel="stylesheet">'
-        . '<link rel="stylesheet" href="/styles.css?v=' . $v . '">'
-        . '<link rel="stylesheet" href="/marks.css?v=' . $v . '">';
+        . '<link rel="stylesheet" href="' . layout_asset('/styles.css') . '">'
+        . '<link rel="stylesheet" href="' . layout_asset('/marks.css') . '">';
     $o['scripts'] = array_merge(['/story-transition.js'], $o['scripts'] ?? []);
-    foreach ($o['scripts'] ?? [] as $src) $head .= '<script defer src="' . $e($src) . '?v=' . $v . '"></script>';
+    foreach ($o['scripts'] ?? [] as $src) $head .= '<script defer src="' . $e(layout_asset($src)) . '"></script>';
 
     $services = '';
     foreach (SITE_SERVICES as $s) $services .= '<a href="' . $e($s['path']) . '"' . $cur($s['path']) . '>' . $e($s['name']) . '</a>';
@@ -67,12 +71,10 @@ function layout_page(array $o): string {
  */
 function layout_client_page(array $o): string {
     $e = 'layout_e';
-    $root = dirname(__DIR__, 2);
-    $v = substr(md5((string)@filemtime("$root/styles.css") . (string)@filemtime("$root/cliente.css") . (string)@filemtime("$root/cliente.js")), 0, 8);
     $mark = '';
     foreach (site_mark_attrs() as $k => $val) $mark .= ' ' . $k . '="' . $e($val) . '"';
     $scripts = '';
-    foreach ($o['scripts'] ?? [] as $src) $scripts .= '<script defer src="' . $e($src) . '?v=' . $v . '"></script>';
+    foreach ($o['scripts'] ?? [] as $src) $scripts .= '<script defer src="' . $e(layout_asset($src)) . '"></script>';
     return "<!doctype html>\n<html lang=\"pt-PT\"" . $mark . ">\n<head>"
         . '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
         . '<meta name="theme-color" content="#17211e"><meta name="robots" content="noindex, nofollow, noarchive">'
@@ -81,7 +83,7 @@ function layout_client_page(array $o): string {
         . '<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">'
         . '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
         . '<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap" rel="stylesheet">'
-        . '<link rel="stylesheet" href="/styles.css?v=' . $v . '"><link rel="stylesheet" href="/marks.css?v=' . $v . '"><link rel="stylesheet" href="/cliente.css?v=' . $v . '">'
+        . '<link rel="stylesheet" href="' . layout_asset('/styles.css') . '"><link rel="stylesheet" href="' . layout_asset('/marks.css') . '"><link rel="stylesheet" href="' . layout_asset('/cliente.css') . '">'
         . $scripts . "</head>\n"
         . '<body class="doc client ' . $e($o['class'] ?? '') . '">' . "\n"
         . '<header class="client-top"><a class="wordmark" href="/" aria-label="Júlia Pamplona, início">j<span>/</span>p<span class="wordmark-dot">.</span></a>'

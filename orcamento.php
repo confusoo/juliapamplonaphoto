@@ -10,6 +10,14 @@ header('X-LiteSpeed-Cache-Control: no-cache');
 
 $services = array_map(fn($s) => $s['name'], SITE_SERVICES) + ['outro' => 'Outro'];
 $values = ['servico' => (string)($_GET['servico'] ?? ''), 'pacote' => (string)($_GET['pacote'] ?? ''), 'historia' => (string)($_GET['historia'] ?? '')];
+// From the calculator on the restaurant page: the number of dishes, and a first line the visitor can change.
+$dishes = (string)($_GET['pratos'] ?? '');
+if (preg_match('/^[1-9]\d{0,2}$/', $dishes)) {
+    $values['pratos'] = $dishes;
+    $extras = array_keys(array_filter(['fotografias do espaço' => isset($_GET['espaco']), 'retratos da equipa' => isset($_GET['equipa'])]));
+    $values['mensagem'] = 'Vi a estimativa na página de restaurantes: cerca de ' . $dishes . ' ' . ($dishes === '1' ? 'prato' : 'pratos')
+        . ($extras ? ', com ' . implode(' e ', $extras) : '') . '.';
+}
 // Which page or campaign led here: ?ref= / ?utm_source=, else the page of this site the visitor came from.
 $refPath = (string)parse_url((string)($_SERVER['HTTP_REFERER'] ?? ''), PHP_URL_PATH);
 $refHost = strtolower((string)parse_url((string)($_SERVER['HTTP_REFERER'] ?? ''), PHP_URL_HOST));
