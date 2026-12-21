@@ -47,6 +47,10 @@ DirectoryIndex index.php index.html
     Header set Link "</index.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/plain\", </sitemap.xml>; rel=\"sitemap\"; type=\"application/xml\""
     Header merge Vary Accept
   </FilesMatch>
+  # llms.txt and robots.txt have accents; say they are UTF-8 so every reader decodes them right.
+  <FilesMatch "\.txt$">
+    Header set Content-Type "text/plain; charset=utf-8"
+  </FilesMatch>
   <FilesMatch "^server-card\.json$">
     Header set Access-Control-Allow-Origin "*"
   </FilesMatch>
