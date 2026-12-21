@@ -494,6 +494,15 @@ function site_home_html(): string {
             $gallery->appendChild($card);
         }
     }
+    // Styles and scripts carry a version from their own file, so a published change reaches browsers at once
+    // (they keep these files for a week).
+    foreach ($xp->query('//link[@rel="stylesheet"][@href] | //script[@src]') as $n) {
+        $attr = $n->hasAttribute('src') ? 'src' : 'href';
+        $file = ltrim((string)parse_url($n->getAttribute($attr), PHP_URL_PATH), '/');
+        if ($file !== '' && !str_contains($file, '..') && preg_match('/\.(css|js)$/', $file) && is_file(store_repo_root() . '/' . $file)) {
+            $n->setAttribute($attr, (str_starts_with($n->getAttribute($attr), '/') ? '/' : '') . $file . '?v=' . substr(md5((string)filemtime(store_repo_root() . '/' . $file)), 0, 8));
+        }
+    }
     if ($en) site_root_paths($xp);
     foreach (iterator_to_array($doc->childNodes) as $n) if ($n instanceof DOMProcessingInstruction) $doc->removeChild($n);
     return "<!doctype html>\n" . $doc->saveHTML($doc->documentElement) . "\n";
