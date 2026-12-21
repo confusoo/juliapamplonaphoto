@@ -13,3 +13,9 @@
 
 .jp-mark{display:inline-block;width:.9em;height:.9em;vertical-align:-.1em;font-style:normal;background:var(--mark-color,currentColor);-webkit-mask:var(--mark) center/contain no-repeat;mask:var(--mark) center/contain no-repeat}
 [data-mark=nenhum] .jp-mark{display:none}
+
+/* No symbol unless one is chosen in the Painel (the old default asterisk looked like another brand's logo).
+   Elements that name their own shape (the Painel's previews) still show it.
+   In the scrolling band the words keep a small dot between them. */
+html:not([data-mark]) .jp-mark:not([data-mark]){display:none}
+html:not([data-mark]) .marquee .jp-mark:not([data-mark]),[data-mark=nenhum] .marquee .jp-mark{display:inline-block;--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='7.5'/%3E%3C/svg%3E");width:.32em;height:.32em;vertical-align:.12em;margin:0 .35em}

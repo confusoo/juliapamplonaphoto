@@ -188,16 +188,16 @@ function markBox() {
   const mark = () => (P().mark && !Array.isArray(P().mark) ? P().mark : {});
   const setMark = (fields) => {
     const next = { ...mark() };
-    for (const [k, v] of Object.entries(fields)) { if (v && !(k === 'shape' && v === 'asterisco')) next[k] = v; else delete next[k]; }
+    for (const [k, v] of Object.entries(fields)) { if (v && !(k === 'shape' && v === 'nenhum')) next[k] = v; else delete next[k]; }
     if (Object.keys(next).length) P().mark = next; else delete P().mark;
     enqueue({ send: () => api('mark', fields) });
     draw();
   };
   function draw() {
     const cur = mark();
-    const shape = cur.shape || 'asterisco';
+    const shape = cur.shape && cur.shape !== 'asterisco' ? cur.shape : 'nenhum';   // no symbol unless one is chosen
     if (cur.color) box.style.setProperty('--mark-color', cur.color); else box.style.removeProperty('--mark-color');
-    const options = PORTFOLIO_MARKS.map((m) => h('button', { type: 'button', class: 'mark-opt', 'aria-pressed': String(m === shape), 'aria-label': MARK_NAMES[m], title: MARK_NAMES[m], onclick: () => { if (m !== shape) setMark({ shape: m }); } },
+    const options = PORTFOLIO_MARKS.filter((m) => m !== 'asterisco').map((m) => h('button', { type: 'button', class: 'mark-opt', 'aria-pressed': String(m === shape), 'aria-label': MARK_NAMES[m], title: MARK_NAMES[m], onclick: () => { if (m !== shape) setMark({ shape: m }); } },
       m === 'nenhum' ? h('span', { class: 'mark-none' }, 'Nenhum') : h('i', { class: 'jp-mark', 'data-mark': m })));
     const value = cur.color || '#d2f16a';
     const inp = h('input', { type: 'color', value, 'aria-label': 'Cor do símbolo' });
