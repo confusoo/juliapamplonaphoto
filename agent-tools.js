@@ -10,8 +10,8 @@
   let cache;
   const portfolio = async () => {
     if (cache) return cache;
-    const res = await fetch(`content.php?t=${Date.now()}`).catch(() => null);
-    const data = res && res.ok ? await res.json() : await (await fetch('portfolio.json')).json();
+    const res = await fetch(`/content.php?t=${Date.now()}`).catch(() => null);
+    const data = res && res.ok ? await res.json() : await (await fetch('/portfolio.json')).json();
     return (cache = data);
   };
   const instagramUrl = () => document.querySelector('a[href*="instagram.com"]')?.href || INSTAGRAM;

@@ -292,7 +292,7 @@ const server = spawn('php', ['-S', `localhost:${PORT}`, 'tests/router.php'], { c
   await front.waitForSelector('.photo-card');
   await sleep(1200);
   check('front page shows the 12 visible photos', (await count(front, '.photo-card')) === 12);
-  check('front page shows the new photos', (await count(front, '.photo-card img[src^="photo.php"]')) === 3);
+  check('front page shows the new photos', (await count(front, '.photo-card img[src^="/photo.php"]')) === 3);
   check('new photos have srcset', (await count(front, '.photo-card img[srcset]')) === 3);
   check('cover is the new photo', ((await front.getAttribute('.hero-image', 'src')) || '').includes('photo.php'));
 

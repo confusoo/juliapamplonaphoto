@@ -131,10 +131,21 @@ const SITE_SERVICES = [
     ],
 ];
 
-/** A service with the texts edited in the Painel (Site → Serviços) in place of the originals. */
+/**
+ * A service with the texts edited in the Painel (Site → Serviços) in place of the originals.
+ * On English pages: the texts of i18n.php (the Painel edits are Portuguese); prices and the calculator are shared.
+ */
 function services_get(string $slug, ?array $portfolio = null): array {
     $s = SITE_SERVICES[$slug] + ['prep' => [], 'deliverables' => [], 'estimator' => null];
     $edited = ($portfolio ?? site_portfolio())['serviceCopy'][$slug] ?? [];
+    if (site_lang() === 'en') {
+        $en = SITE_SERVICES_EN[$slug];
+        $packages = [];
+        foreach ($s['packages'] as $i => $pk) $packages[] = ($en['packages'][$i] ?? []) + $pk;
+        $s = array_merge($s, ['steps' => [], 'prep' => [], 'deliverables' => []], $en, ['packages' => $packages]);
+        if (!empty($edited['estimator'])) $s['estimator'] = $edited['estimator'];
+        return $s;
+    }
     foreach (['kicker', 'h1', 'lead', 'includes', 'steps', 'faq', 'prep', 'deliverables', 'estimator'] as $k) {
         if (!empty($edited[$k])) $s[$k] = $edited[$k];
     }
@@ -162,7 +173,10 @@ function services_price(array $portfolio, string $packageId): ?int {
     return is_int($v) && $v > 0 ? $v : null;
 }
 
-function services_url(string $slug): string { return SITE_URL . SITE_SERVICES[$slug]['path']; }
+/** The page of a service in the language of the page being built. */
+function services_path(string $slug): string { return site_path(SITE_SERVICES[$slug]['path']); }
+function services_url(string $slug): string { return SITE_URL . services_path($slug); }
+function services_name(string $slug): string { return site_lang() === 'en' ? SITE_SERVICES_EN[$slug]['name'] : SITE_SERVICES[$slug]['name']; }
 
 /** The restaurant calculator: base + per dish, plus the space and the team when chosen. */
 function services_estimate(array $est, int $dishes, bool $space = false, bool $team = false): int {

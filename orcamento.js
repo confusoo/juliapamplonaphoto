@@ -12,6 +12,6 @@
   sync();
   form.addEventListener('submit', () => {
     const button = form.querySelector('button[type="submit"]');
-    setTimeout(() => { button.disabled = true; button.firstChild.textContent = 'A enviar… '; }, 0);
+    setTimeout(() => { button.disabled = true; button.firstChild.textContent = (button.dataset.sending || 'A enviar…') + ' '; }, 0);
   });
 })();

@@ -4,13 +4,15 @@
 // real content without running JavaScript. index.html is the template (and fallback).
 require_once __DIR__ . '/admin/lib/site.php';
 require_once __DIR__ . '/admin/lib/stats.php';
-stats_hit('/');
+$en = ($_GET['lang'] ?? '') === 'en';   // /en/: the same page in English
+site_lang($en ? 'en' : 'pt');
+stats_hit($en ? '/en/' : '/');
 
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-cache, must-revalidate');
 header('X-LiteSpeed-Cache-Control: no-cache');   // Painel edits must show at once
 header('Vary: Accept');
-header('Link: </index.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="describedby"; type="text/plain", </sitemap.xml>; rel="sitemap"; type="application/xml"');
+header('Link: ' . ($en ? '' : '</index.md>; rel="alternate"; type="text/markdown", ') . '</llms.txt>; rel="describedby"; type="text/plain", </sitemap.xml>; rel="sitemap"; type="application/xml"');
 try {
     echo site_home_html();
 } catch (Throwable $e) {

@@ -9,6 +9,25 @@
   const lightboxImage = lightbox.querySelector('img');
   const lightboxTitle = lightbox.querySelector('figcaption span');
   const lightboxNote = lightbox.querySelector('figcaption small');
+  // The English home (/en/) uses the same script: its words, and category names by id.
+  const EN = document.documentElement.lang === "en";
+  const words = EN
+    ? { open: "Open menu", close: "Close menu", all: "All", story: "Story", empty: "No photographs in this category yet.", failed: "The portfolio could not be loaded: ", heroAlt: "Featured photograph by Júlia Pamplona", aboutAlt: "Júlia with her camera during a photo session" }
+    : { open: "Abrir menu", close: "Fechar menu", all: "Tudo", story: "História", empty: "Ainda não há fotografias nesta categoria.", failed: "Não foi possível carregar o portefólio: ", heroAlt: "Fotografia de destaque de Júlia Pamplona", aboutAlt: "Júlia com a câmara durante uma sessão fotográfica" };
+  const categoryEn = { casais: "Couples", retratos: "Portraits", alimentos: "Food", visual: "Brand" };
+  const categoryLabel = category => (EN && categoryEn[category.id]) || category.label;
+  // Photo texts: the English ones from the Painel; captions without one are translated word by word (as in i18n.php).
+  const noteWords = { Casais: 'Couples', Casal: 'Couple', Casamento: 'Wedding', Retrato: 'Portrait', Retratos: 'Portraits', Alimentos: 'Food', Maternidade: 'Maternity',
+    Bastidores: 'Behind the scenes', 'Olhar editorial': 'Editorial', 'Hora dourada': 'Golden hour', 'Ao ar livre': 'Outdoors', 'Em casa': 'At home', Estúdio: 'Studio',
+    Exterior: 'Outdoors', 'História real': 'A real story', Lisboa: 'Lisbon', Londres: 'London', Restaurante: 'Restaurant', 'Identidade visual': 'Brand' };
+  // Photo paths in the content are relative ("assets/…", "photo.php?f=…"): from the root, they also work under /en/.
+  const fromRoot = src => (!src || /^(https?:|\/|data:|blob:)/.test(src) ? src : `/${src}`);
+  const photoText = (project, key) => {
+    const pt = project[key] || '';
+    if (!EN) return pt;
+    if ((project[`${key}En`] || '').trim()) return project[`${key}En`].trim();
+    return key === 'note' && pt ? pt.split('·').map(part => noteWords[part.trim()] || part.trim()).join(' · ') : pt;
+  };
   let allCards = [];
   let visibleCards = [];
   let activePhoto = 0;
@@ -16,7 +35,7 @@
 
   const closeMenu = () => {
     menuButton.setAttribute('aria-expanded', 'false');
-    menuButton.setAttribute('aria-label', 'Abrir menu');
+    menuButton.setAttribute('aria-label', words.open);
     mobileMenu.classList.remove('open');
     mobileMenu.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('locked');
@@ -24,7 +43,7 @@
   menuButton.addEventListener('click', () => {
     const opening = menuButton.getAttribute('aria-expanded') !== 'true';
     menuButton.setAttribute('aria-expanded', String(opening));
-    menuButton.setAttribute('aria-label', opening ? 'Fechar menu' : 'Abrir menu');
+    menuButton.setAttribute('aria-label', opening ? words.close : words.open);
     mobileMenu.classList.toggle('open', opening);
     mobileMenu.setAttribute('aria-hidden', String(!opening));
     document.body.classList.toggle('locked', opening);
@@ -168,26 +187,26 @@
     if (story) { card.href = `/historias/${story}`; card.dataset.story = story; } else card.type = 'button';
     card.className = `photo-card reveal${project.layout === 'tall' ? ' card-tall' : ''}${project.layout === 'wide' ? ' card-wide' : ''}`;
     card.dataset.category = project.category;
-    card.dataset.title = project.title;
-    card.dataset.note = project.note;
-    card.setAttribute('aria-label', `${project.title}, ${categories.get(project.category) || project.category}`);
+    card.dataset.title = photoText(project, 'title');
+    card.dataset.note = photoText(project, 'note');
+    card.setAttribute('aria-label', `${photoText(project, 'title')}, ${categories.get(project.category) || project.category}`);
 
     const image = document.createElement('img');
-    image.src = project.image;
+    image.src = fromRoot(project.image);
     if (project.imageLarge && project.imageLarge !== project.image) {
-      image.srcset = `${project.image} 1600w, ${project.imageLarge} 3200w`;
+      image.srcset = `${fromRoot(project.image)} 1600w, ${fromRoot(project.imageLarge)} 3200w`;
       image.sizes = project.layout === 'wide' ? '(max-width: 760px) 100vw, 66vw' : '(max-width: 760px) 50vw, 33vw';
     }
-    card.dataset.large = project.imageLarge || project.image;
-    image.alt = project.alt;
+    card.dataset.large = fromRoot(project.imageLarge || project.image);
+    image.alt = photoText(project, 'alt');
     image.loading = 'lazy';
     image.decoding = 'async';
     const overlay = document.createElement('span');
     overlay.className = 'photo-overlay';
     const title = document.createElement('span');
-    title.textContent = project.title;
+    title.textContent = photoText(project, 'title');
     const note = document.createElement('small');
-    note.textContent = project.note;
+    note.textContent = photoText(project, 'note');
     overlay.append(title, note);
     const open = document.createElement('span');
     open.className = 'photo-open';
@@ -197,7 +216,7 @@
     if (story) {
       const tag = document.createElement('span');
       tag.className = 'photo-story-tag';
-      tag.textContent = 'História';
+      tag.textContent = words.story;
       card.append(tag);
     }
     return card;
@@ -233,7 +252,7 @@
       requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add('in-view')));
       setTimeout(() => { card.style.transitionDelay = ''; }, 1800); // so hover effects aren't delayed later
     });
-    galleryStatus.textContent = visibleCards.length ? '' : 'Ainda não há fotografias nesta categoria.';
+    galleryStatus.textContent = visibleCards.length ? '' : words.empty;
   };
 
   // ---------- photo viewer transitions ----------
@@ -335,24 +354,24 @@
     };
     // Live content from the Painel; the repo's portfolio.json is only a fallback.
     // The query string makes every visit skip any CDN/page cache, so dashboard edits show at once.
-    const data = await fetchJson(`content.php?t=${Date.now()}`).catch(() => fetchJson('portfolio.json'));
+    const data = await fetchJson(`/content.php?t=${Date.now()}`).catch(() => fetchJson('/portfolio.json'));
     if (!Array.isArray(data.projects) || !Array.isArray(data.categories)) throw new Error('portfolio.json está num formato inválido.');
 
     if (data.heroImage) {
-      document.querySelector('.hero-image').src = data.heroImage;
-      document.querySelector('.hero-image').alt = data.heroAlt || 'Fotografia de destaque de Júlia Pamplona';
+      document.querySelector('.hero-image').src = fromRoot(data.heroImage);
+      document.querySelector('.hero-image').alt = (!EN && data.heroAlt) || words.heroAlt;
     }
     if (data.aboutImage) {
-      document.querySelector('.about-image img').src = data.aboutImage;
-      document.querySelector('.about-image img').alt = data.aboutAlt || 'Júlia com a câmara durante uma sessão fotográfica';
+      document.querySelector('.about-image img').src = fromRoot(data.aboutImage);
+      document.querySelector('.about-image img').alt = (!EN && data.aboutAlt) || words.aboutAlt;
     }
 
-    applyPortfolioCopy(data.pageCopy);
+    if (!EN) applyPortfolioCopy(data.pageCopy);   // texts edited in the Painel are Portuguese
     applyPortfolioMark(data.mark);
     window.siteMotion?.prepareText();
     data.projects = data.projects.filter(project => project.visible !== false && project.gallery !== false);
-    const categories = new Map(data.categories.map(category => [category.id, category.label]));
-    filterRow.replaceChildren(makeFilter('all', 'Tudo', data.projects.length), ...data.categories.map(category => makeFilter(category.id, category.label)));
+    const categories = new Map(data.categories.map(category => [category.id, categoryLabel(category)]));
+    filterRow.replaceChildren(makeFilter('all', words.all, data.projects.length), ...data.categories.map(category => makeFilter(category.id, categoryLabel(category))));
     const storyOf = new Map();
     (data.stories || []).forEach(story => (story.photos || []).forEach(id => { if (!storyOf.has(id)) storyOf.set(id, story.slug); }));
     gallery.replaceChildren(...data.projects.map(project => makeCard(project, categories, storyOf)));
@@ -388,7 +407,7 @@
 
   loadPortfolio().catch(error => {
     window.siteMotion?.prepareText();
-    galleryStatus.textContent = `Não foi possível carregar o portefólio: ${error.message}`;
+    galleryStatus.textContent = words.failed + error.message;
   });
 })();
 

@@ -4,7 +4,8 @@
 // small operation applied under an exclusive lock and saved atomically.
 
 const STORE_ID_PATTERN = '/^[a-z0-9][a-z0-9-]{0,79}$/';
-const STORE_EDITABLE = ['title', 'note', 'category', 'alt', 'layout'];
+// titleEn, noteEn, altEn: the same texts for the English site (/en/); empty = the Portuguese ones.
+const STORE_EDITABLE = ['title', 'note', 'category', 'alt', 'layout', 'titleEn', 'noteEn', 'altEn'];
 const STORE_LAYOUTS = ['', 'tall', 'wide'];
 const STORE_TRASH_DAYS = 30;
 const STORE_FEATURES = ['hero' => 'heroImage', 'about' => 'aboutImage'];
@@ -198,7 +199,7 @@ function store_mutate(array &$p, string $op, array $args): array {
                 if (!in_array($key, STORE_EDITABLE, true)) continue;
                 if ($key === 'category' && !store_category_ok($p, $value)) return [422, 'unknown category'];
                 if ($key === 'layout' && !in_array($value, STORE_LAYOUTS, true)) return [422, 'invalid layout'];
-                $p['projects'][$i][$key] = $key === 'title' ? store_clean_text($value, 120) : store_clean_text($value);
+                $p['projects'][$i][$key] = in_array($key, ['title', 'titleEn'], true) ? store_clean_text($value, 120) : store_clean_text($value);
             }
             return [200, null];
 

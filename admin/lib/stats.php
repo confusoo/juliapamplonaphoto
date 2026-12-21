@@ -110,7 +110,7 @@ function stats_report(int $days = 30, ?int $now = null): array {
         $rows = db_all('SELECT kind, name, SUM(n) AS n FROM hits WHERE day >= ?' . ($b ? ' AND day < ?' : '') . ' GROUP BY kind, name', $p);
         $t = ['views' => 0, 'arrivals' => 0, 'requests' => 0, 'formViews' => 0];
         foreach ($rows as $r) {
-            if ($r['kind'] === 'view') { $t['views'] += (int)$r['n']; if ($r['name'] === '/pedir-orcamento') $t['formViews'] += (int)$r['n']; }
+            if ($r['kind'] === 'view') { $t['views'] += (int)$r['n']; if ($r['name'] === '/pedir-orcamento' || $r['name'] === '/en/quote') $t['formViews'] += (int)$r['n']; }
             elseif ($r['kind'] === 'arrival') $t['arrivals'] += (int)$r['n'];
             elseif ($r['kind'] === 'event' && $r['name'] === 'pedido') $t['requests'] += (int)$r['n'];
         }

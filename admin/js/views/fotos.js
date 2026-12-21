@@ -248,7 +248,8 @@ function drawEditor(d, id) {
   if (!card) { d.close(); return; }
   if (d.el.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return; // don't redraw under the cursor
   d.setTitle(card.title || 'Fotografia');
-  const original = { title: card.title || '', note: card.note || '', category: card.category || '', alt: card.alt || '' };
+  const original = { title: card.title || '', note: card.note || '', category: card.category || '', alt: card.alt || '',
+    titleEn: card.titleEn || '', noteEn: card.noteEn || '', altEn: card.altEn || '' };
   const values = { ...original };
   let timer;
   const flush = () => {
@@ -292,6 +293,10 @@ function drawEditor(d, id) {
       field('Categoria', bind(cats, 'category'), { hint: 'Decide em que página de serviço a fotografia aparece.' }),
       field('Descrição da imagem', bind(textarea(values.alt, { rows: 3, maxlength: 300, placeholder: 'O que se vê? Ex.: Polvo à lagareiro numa mesa de madeira, com luz de janela.' }), 'alt'),
         { hint: 'Ajuda o Google Imagens e quem usa leitor de ecrã. Uma frase simples chega.', counter: true }),
+      h('p', { class: 'muted-note' }, 'Em inglês, para a versão inglesa do site (/en/). Em branco, aparece o texto em português.'),
+      field('Título em inglês', bind(enter(input({ value: values.titleEn, maxlength: 120, lang: 'en' })), 'titleEn')),
+      field('Legenda em inglês', bind(enter(input({ value: values.noteEn, maxlength: 300, lang: 'en', placeholder: 'Ex.: Wedding, Costa da Caparica' })), 'noteEn')),
+      field('Descrição em inglês', bind(textarea(values.altEn, { rows: 2, maxlength: 300, lang: 'en', placeholder: 'Ex.: Octopus with roast potatoes on a wooden table, in window light.' }), 'altEn'), { counter: true }),
       toggle('Mostrar no site', card.visible !== false, () => { opToggle(id); }),
       h('p', { class: 'muted-note' }, `Ficheiro: ${(card.imageLarge || card.image || '').split('/').pop()}`)),
     h('div', { class: 'detail-foot' }, h('button', { type: 'button', class: 'text-danger', onclick: () => { flush(); opDelete(id); } }, icon('trash'), 'Apagar fotografia')));

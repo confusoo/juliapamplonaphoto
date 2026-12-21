@@ -16,6 +16,8 @@ function layout_asset(string $path): string {
 function layout_page(array $o): string {
     $e = 'layout_e';
     $url = SITE_URL . ($o['path'] ?? '/');
+    $en = site_lang() === 'en';
+    $p = 'site_path';
     $current = $o['current'] ?? ($o['path'] ?? '');
     $cur = fn(string $path) => $current === $path ? ' aria-current="page"' : '';
     $head = '<meta charset="utf-8">'
@@ -31,7 +33,8 @@ function layout_page(array $o): string {
             . '<meta property="og:description" content="' . $e($o['description'] ?? '') . '">'
             . '<meta property="og:url" content="' . $e($url) . '">'
             . '<meta property="og:type" content="website">'
-            . '<meta property="og:locale" content="pt_PT">'
+            . '<meta property="og:locale" content="' . ($en ? 'en_GB' : 'pt_PT') . '">'
+            . (site_alternates($o['path'] ?? '/') ? '<meta property="og:locale:alternate" content="' . ($en ? 'pt_PT' : 'en_GB') . '">' . site_hreflang_links($o['path'] ?? '/') : '')
             . '<meta property="og:site_name" content="' . $e(SITE_NAME) . '">'
             . (!empty($o['image']) ? '<meta property="og:image" content="' . $e($o['image']) . '"><meta name="twitter:card" content="summary_large_image">' : '')
             . '<meta name="robots" content="index, follow, max-image-preview:large">';
@@ -46,21 +49,24 @@ function layout_page(array $o): string {
     foreach ($o['scripts'] ?? [] as $src) $head .= '<script defer src="' . $e(layout_asset($src)) . '"></script>';
 
     $services = '';
-    foreach (SITE_SERVICES as $s) $services .= '<a href="' . $e($s['path']) . '"' . $cur($s['path']) . '>' . $e($s['name']) . '</a>';
+    foreach (array_keys(SITE_SERVICES) as $slug) $services .= '<a href="' . $e(services_path($slug)) . '"' . $cur(services_path($slug)) . '>' . $e(services_name($slug)) . '</a>';
 
     $mark = '';
     foreach (site_mark_attrs() as $k => $val) $mark .= ' ' . $k . '="' . $e($val) . '"';
-    return "<!doctype html>\n<html lang=\"pt-PT\"" . $mark . ">\n<head>" . $head . "</head>\n<body class=\"doc\">\n"
-        . '<header class="doc-top"><a class="wordmark" href="/" aria-label="Júlia Pamplona, início">j<span>/</span>p<span class="wordmark-dot">.</span></a>'
-        . '<nav aria-label="Páginas"><a href="/">Início</a>' . (layout_has_stories() ? '<a href="/historias"' . $cur('/historias') . '>Histórias</a>' : '') . '<a href="/fotografia-restaurantes"' . $cur('/fotografia-restaurantes') . '>Restaurantes</a>'
-        . '<a href="/sobre"' . $cur('/sobre') . '>Sobre</a><a href="/contacto"' . $cur('/contacto') . '>Contacto</a>'
-        . '<a class="doc-cta" href="/pedir-orcamento"' . $cur('/pedir-orcamento') . '>Pedir orçamento</a></nav></header>' . "\n"
+    $link = fn(string $pt, string $label, string $class = '') => '<a' . ($class ? ' class="' . $class . '"' : '') . ' href="' . $e($p($pt)) . '"' . $cur($p($pt)) . '>' . $e($label) . '</a>';
+    return "<!doctype html>\n<html lang=\"" . ($en ? 'en' : 'pt-PT') . "\"" . $mark . ">\n<head>" . $head . "</head>\n<body class=\"doc\">\n"
+        . '<header class="doc-top"><a class="wordmark" href="' . $p('/') . '" aria-label="' . tr('Júlia Pamplona, início', 'Júlia Pamplona, home') . '">j<span>/</span>p<span class="wordmark-dot">.</span></a>'
+        . '<nav aria-label="' . tr('Páginas', 'Pages') . '">' . $link('/', tr('Início', 'Home')) . (layout_has_stories() ? '<a href="/historias"' . $cur('/historias') . '>' . tr('Histórias', 'Stories') . '</a>' : '') . $link('/fotografia-restaurantes', tr('Restaurantes', 'Restaurants'))
+        . $link('/sobre', tr('Sobre', 'About')) . $link('/contacto', tr('Contacto', 'Contact'))
+        . site_lang_switch($o['path'] ?? '/')
+        . $link('/pedir-orcamento', tr('Pedir orçamento', 'Get a quote'), 'doc-cta') . '</nav></header>' . "\n"
         . "<main>\n" . $o['body'] . "\n</main>\n"
-        . '<footer class="footer"><a class="wordmark" href="/">j<span>/</span>p<span class="wordmark-dot">.</span></a>'
-        . '<span>Fotografia para sentir, hoje e daqui a muito tempo.</span>'
+        . '<footer class="footer"><a class="wordmark" href="' . $p('/') . '">j<span>/</span>p<span class="wordmark-dot">.</span></a>'
+        . '<span>' . tr('Fotografia para sentir, hoje e daqui a muito tempo.', 'Photography to feel, today and for a long time to come.') . '</span>'
         . '<div><a href="' . $e(SITE_INSTAGRAM) . '" target="_blank" rel="noreferrer me">Instagram ↗</a><a href="' . $e(SITE_BEHANCE) . '" target="_blank" rel="noreferrer me">Behance ↗</a><a href="' . $e(SITE_LINKEDIN) . '" target="_blank" rel="noreferrer me">LinkedIn ↗</a></div>'
-        . '<nav class="footer-links footer-services" aria-label="Serviços">' . $services . '</nav>'
-        . '<nav class="footer-links" aria-label="Informação"><a href="/sobre"' . $cur('/sobre') . '>Sobre</a><a href="/contacto"' . $cur('/contacto') . '>Contacto</a><a href="/pedir-orcamento"' . $cur('/pedir-orcamento') . '>Pedir orçamento</a><a href="/termos">Termos e privacidade</a></nav>'
+        . '<nav class="footer-links footer-services" aria-label="' . tr('Serviços', 'Services') . '">' . $services . '</nav>'
+        . '<nav class="footer-links" aria-label="' . tr('Informação', 'Information') . '">' . $link('/sobre', tr('Sobre', 'About')) . $link('/contacto', tr('Contacto', 'Contact')) . $link('/pedir-orcamento', tr('Pedir orçamento', 'Get a quote'))
+        . '<a href="/termos">' . tr('Termos e privacidade', 'Terms and privacy (Portuguese)') . '</a>' . site_lang_switch($o['path'] ?? '/', 'footer-lang') . '</nav>'
         . '<small>© ' . date('Y') . ' Júlia Pamplona</small></footer>'
         . "\n</body>\n</html>\n";
 }
@@ -110,7 +116,7 @@ function layout_has_stories(): bool {
 
 function layout_breadcrumb(string $name, string $url): array {
     return ['@type' => 'BreadcrumbList', 'itemListElement' => [
-        ['@type' => 'ListItem', 'position' => 1, 'name' => 'Início', 'item' => SITE_URL . '/'],
+        ['@type' => 'ListItem', 'position' => 1, 'name' => tr('Início', 'Home'), 'item' => SITE_URL . site_path('/')],
         ['@type' => 'ListItem', 'position' => 2, 'name' => $name, 'item' => $url],
     ]];
 }
@@ -119,7 +125,8 @@ function layout_faq_ld(string $id, array $faq): array {
     return ['@type' => 'FAQPage', '@id' => $id, 'mainEntity' => array_map(fn($qa) => ['@type' => 'Question', 'name' => $qa[0], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $qa[1]]], $faq)];
 }
 
-function layout_faq_html(array $faq, string $title = 'Perguntas frequentes'): string {
+function layout_faq_html(array $faq, ?string $title = null): string {
+    $title ??= tr('Perguntas frequentes', 'Frequently asked questions');
     $html = '<section class="doc-body section-pad faq" id="perguntas"><h2>' . layout_e($title) . '</h2>';
     foreach ($faq as [$q, $a]) $html .= '<details><summary><h3>' . layout_e($q) . '</h3></summary><p>' . layout_e($a) . '</p></details>';
     return $html . '</section>';

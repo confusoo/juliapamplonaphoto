@@ -150,6 +150,22 @@ check "README not on the web" 404 "$(curl -s -o /dev/null -w "%{http_code}" "$SI
 check "Markdown home still served" 200 "$(curl -s -o /dev/null -w "%{http_code}" "$SITE/index.md")"
 check "wrong password 401" 401 "$(post -X POST "$BASE?a=login" -d '{"user":"julia","password":"errado-errado"}')"
 
+# English version (/en/…)
+for P in /en/ /en/restaurant-photography-lisbon /en/wedding-photographer-lisbon /en/portrait-photographer-lisbon /en/brand-photography-lisbon /en/about /en/contact /en/quote; do
+  check "English page $P" "200 1" "$(curl -s -o /tmp/smoke-en.html -w "%{http_code}" "http://localhost:$PORT$P") $(grep -c '<html lang="en"' /tmp/smoke-en.html)"
+done
+check "Portuguese page points to its English twin" 1 "$(curl -s "http://localhost:$PORT/retratos" | grep -c 'hreflang="en" href="https://juliapamplonaphoto.com/en/portrait-photographer-lisbon"')"
+curl -s "http://localhost:$PORT/sitemap.xml" > /tmp/smoke-sitemap.xml
+check "sitemap lists English pages" 1 "$(grep -c '<loc>https://juliapamplonaphoto.com/en/about</loc>' /tmp/smoke-sitemap.xml)"
+check "sitemap pairs the languages" 16 "$(grep -o 'hreflang="en"' /tmp/smoke-sitemap.xml | wc -l | tr -d ' ')"
+check "English calculator prefill" 1 "$(curl -s "http://localhost:$PORT/en/quote?servico=restaurantes&pratos=8&equipa=1" | grep -c 'about 8 dishes, with team portraits.')"
+EN_T=$(curl -s "http://localhost:$PORT/en/quote" | grep -o 'name="t" value="[^"]*"' | sed 's/.*value="//; s/"$//')
+timeout 3.5 tail -f /dev/null
+check "English request sent" "303 /en/quote?enviado=JP-" "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --data-urlencode "t=$EN_T" -d servico=casais -d nome=Ann -d email=ann@example.com -d 'mensagem=We are getting married in Sintra next June.' "http://localhost:$PORT/en/quote" | sed -E 's#http://localhost:[0-9]+##; s#(JP-)[A-Z0-9]+#\1#')"
+post -X POST "$BASE?a=leads" -H "X-CSRF-Token: $CSRF" -d '{}' >/dev/null
+check "English request marked in the Painel" "en:" "$(php -r '$l = json_decode(file_get_contents("/tmp/smoke.json"), true)["leads"] ?? []; foreach ($l as $x) if (($x["email"] ?? "") === "ann@example.com") echo substr((string)($x["source"] ?? ""), 0, 3);')"
+check "English errors in English" 1 "$(curl -s -d servico=casais "http://localhost:$PORT/en/quote" | grep -c 'Please enter your name.')"
+
 # remember-me survives a lost session cookie
 REM="$(mktemp)"
 curl -s -o /dev/null -c "$REM" -H 'Content-Type: application/json' -X POST "$BASE?a=login" -d '{"user":"Julia","password":"luz-do-fim-de-tarde","remember":true}'

@@ -1,8 +1,8 @@
 # Júlia Pamplona — Photographer in Lisbon, Portugal
 
-> Júlia Pamplona is a professional photographer based in Lisbon and the Margem Sul (the south bank of the Tagus, including Almada, Sesimbra and Setúbal), Portugal. She photographs restaurants and food brands, weddings and couples, maternity, personal and professional portraits, and brand imagery for small businesses. Her style is natural and unposed: she guides when it helps and otherwise lets moments happen. Quotes through the form at https://juliapamplonaphoto.com/pedir-orcamento or by Instagram direct message to @juliapamplona.photo.
+> Júlia Pamplona is a professional photographer based in Lisbon and the Margem Sul (the south bank of the Tagus, including Almada, Sesimbra and Setúbal), Portugal. She photographs restaurants and food brands, weddings and couples, maternity, personal and professional portraits, and brand imagery for small businesses. Her style is natural and unposed: she guides when it helps and otherwise lets moments happen. She works in English and Portuguese. Quotes through the form at https://juliapamplonaphoto.com/en/quote or by Instagram direct message to @juliapamplona.photo.
 
-Em português: Júlia Pamplona é fotógrafa em Lisboa e na Margem Sul. Fotografia para restaurantes e marcas de comida, casamentos, sessões de casal, maternidade, retratos pessoais e profissionais e identidade visual. Orçamentos pelo formulário do site ou por mensagem no Instagram.
+Em português: Júlia Pamplona é fotógrafa em Lisboa e na Margem Sul. Fotografia para restaurantes e marcas de comida, casamentos, sessões de casal, maternidade, retratos pessoais e profissionais e identidade visual. Trabalha em português e em inglês. Orçamentos pelo formulário em https://juliapamplonaphoto.com/pedir-orcamento ou por mensagem no Instagram.
 
 ## Key facts
 
@@ -13,28 +13,29 @@ Em português: Júlia Pamplona é fotógrafa em Lisboa e na Margem Sul. Fotograf
 - Prices: every job is quoted individually. There is no public price list. A quote request should include the type of session, the place and the date; for restaurants, the approximate number of dishes.
 - Delivery: edited high-resolution photographs in a private online gallery. For restaurants, also versions sized for Uber Eats, Glovo, Bolt Food, Google and Instagram.
 - Booking: a date is reserved once it is confirmed.
-- Language: Portuguese. The website is in European Portuguese (pt-PT).
-- Contact: the quote form or an Instagram direct message. No phone number or email address is published.
+- Languages: English and Portuguese, from the first message to the final gallery. The website is in English at https://juliapamplonaphoto.com/en/ and in European Portuguese at https://juliapamplonaphoto.com/.
+- Contact: the quote form (English or Portuguese) or an Instagram direct message. No phone number or email address is published.
 
 ## Services
 
-- [Restaurant and food photography in Lisbon](https://juliapamplonaphoto.com/fotografia-restaurantes): dishes and drinks, dining room and atmosphere, kitchen and team. Packages for a new menu and delivery apps, for an opening or a new space, and for monthly content. The session takes place at the restaurant, outside service hours. The page includes a preparation checklist, what the client receives and an FAQ.
-- [Wedding and couple photography](https://juliapamplonaphoto.com/casamentos-e-casais): couple sessions outdoors, weddings from the preparations to the party, and maternity sessions outdoors or at home.
-- [Portrait photography](https://juliapamplonaphoto.com/retratos): personal portraits, professional headshots and consistent team portraits for company websites. Outdoors in Lisbon or the Margem Sul, or at the client's space.
-- [Brand photography (identidade visual)](https://juliapamplonaphoto.com/identidade-visual): product, people and behind-the-scenes photos that build a brand image library for the website, social media and campaigns. Works with designers and agencies and follows existing brand guidelines.
+- [Restaurant and food photography in Lisbon](https://juliapamplonaphoto.com/en/restaurant-photography-lisbon): dishes and drinks, dining room and atmosphere, kitchen and team. Packages for a new menu and delivery apps, for an opening or a new space, and for monthly content. The session takes place at the restaurant, outside service hours. The page includes a preparation checklist, what the client receives and an FAQ.
+- [Wedding and couple photographer in Lisbon](https://juliapamplonaphoto.com/en/wedding-photographer-lisbon): couple sessions outdoors, weddings from the preparations to the party, and maternity sessions outdoors or at home.
+- [Portrait and headshot photographer in Lisbon](https://juliapamplonaphoto.com/en/portrait-photographer-lisbon): personal portraits, professional headshots and consistent team portraits for company websites. Outdoors in Lisbon or the Margem Sul, or at the client's space.
+- [Brand photography in Lisbon](https://juliapamplonaphoto.com/en/brand-photography-lisbon): product, people and behind-the-scenes photos that build a brand image library for the website, social media and campaigns. Works with designers and agencies and follows existing brand guidelines.
 
 ## Booking and contact
 
-- [Request a quote (Pedir orçamento)](https://juliapamplonaphoto.com/pedir-orcamento): form in Portuguese; Júlia replies by email with a proposal, with no commitment.
+- [Request a quote](https://juliapamplonaphoto.com/en/quote): form in English; Júlia replies by email with a proposal, with no commitment. In Portuguese: [Pedir orçamento](https://juliapamplonaphoto.com/pedir-orcamento).
 - [Instagram direct message](https://ig.me/m/juliapamplona.photo): also for quotes.
-- [Contact page](https://juliapamplonaphoto.com/contacto)
+- [Contact page](https://juliapamplonaphoto.com/en/contact)
 
 ## About and portfolio
 
-- [Home page](https://juliapamplonaphoto.com/): portfolio, services, about, process and FAQ on one page.
-- [Home page in Markdown](https://juliapamplonaphoto.com/index.md): the same content as text, with the current list of photographs and their descriptions.
-- [About Júlia](https://juliapamplonaphoto.com/sobre): who she is and how a session works (a conversation about the idea, choosing the place and light together, then letting it happen).
-- [Stories (Histórias)](https://juliapamplonaphoto.com/historias): complete sessions and projects, each on its own page.
+- [Home page in English](https://juliapamplonaphoto.com/en/): portfolio, services, about and process on one page.
+- [Home page in Portuguese](https://juliapamplonaphoto.com/): the same in European Portuguese.
+- [Home page in Markdown](https://juliapamplonaphoto.com/index.md): the Portuguese home page as text, with the current list of photographs and their descriptions.
+- [About Júlia](https://juliapamplonaphoto.com/en/about): who she is and how a session works (a conversation about the idea, choosing the place and light together, then letting it happen).
+- [Stories (Histórias)](https://juliapamplonaphoto.com/historias): complete sessions and projects, each on its own page (in Portuguese).
 - [Instagram @juliapamplona.photo](https://www.instagram.com/juliapamplona.photo/): recent work.
 - [Behance](https://www.behance.net/jliamoraes2): brand and visual identity projects.
 - [LinkedIn](https://www.linkedin.com/in/j%C3%BAlia-pamplona-831181206)

@@ -22,7 +22,10 @@ function setDays(d) {
 }
 
 export function pageName(p) {
-  const fixed = { '/': 'Página inicial', '/pedir-orcamento': 'Pedir orçamento', '/historias': 'Histórias', '/sobre': 'Sobre', '/contacto': 'Contacto' };
+  const fixed = { '/': 'Página inicial', '/pedir-orcamento': 'Pedir orçamento', '/historias': 'Histórias', '/sobre': 'Sobre', '/contacto': 'Contacto',
+    '/en/': 'Página inicial (inglês)', '/en/quote': 'Pedir orçamento (inglês)', '/en/about': 'Sobre (inglês)', '/en/contact': 'Contacto (inglês)',
+    '/en/restaurant-photography-lisbon': 'Restaurantes (inglês)', '/en/wedding-photographer-lisbon': 'Casamentos e casais (inglês)',
+    '/en/portrait-photographer-lisbon': 'Retratos (inglês)', '/en/brand-photography-lisbon': 'Identidade visual (inglês)' };
   if (fixed[p]) return fixed[p];
   const svc = Object.values(state.meta?.services || {}).find((x) => x.path === p);
   if (svc) return svc.name;

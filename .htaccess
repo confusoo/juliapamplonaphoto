@@ -30,6 +30,15 @@ DirectoryIndex index.php index.html
   RewriteRule ^historias/?$ historia.php [L,QSA]
   RewriteRule ^historias/([a-z0-9-]{1,60})/?$ historia.php?s=$1 [L,QSA]
   RewriteRule ^mcp/?$ mcp.php [L,QSA]
+  # English version (/en/…): the same pages, in English.
+  RewriteRule ^en/?$ index.php?lang=en [L,QSA]
+  RewriteRule ^en/restaurant-photography-lisbon/?$ servico.php?s=restaurantes&lang=en [L,QSA]
+  RewriteRule ^en/wedding-photographer-lisbon/?$ servico.php?s=casais&lang=en [L,QSA]
+  RewriteRule ^en/portrait-photographer-lisbon/?$ servico.php?s=retratos&lang=en [L,QSA]
+  RewriteRule ^en/brand-photography-lisbon/?$ servico.php?s=visual&lang=en [L,QSA]
+  RewriteRule ^en/about/?$ pagina.php?p=sobre&lang=en [L,QSA]
+  RewriteRule ^en/contact/?$ pagina.php?p=contacto&lang=en [L,QSA]
+  RewriteRule ^en/quote/?$ orcamento.php?lang=en [L,QSA]
   # Private client pages (the token in the link is the key).
   RewriteRule ^proposta/([A-Za-z0-9_-]{16,40})/?$ proposta.php?t=$1 [L,QSA]
   RewriteRule ^galeria/([A-Za-z0-9_-]{16,40})/?$ galeria.php?t=$1 [L,QSA]

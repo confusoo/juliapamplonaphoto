@@ -99,6 +99,14 @@ Pré-visualizar localmente: `PAINEL_DATA=/tmp/painel php -S localhost:8000 tests
 - Formulário: `/pedir-orcamento` (`orcamento.php`). Os pedidos ficam na base de dados e aparecem no Painel em **Pedidos**. Para os receber também por email, escreve o endereço em **Definições → Email para os avisos**. Se a base de dados falhar nesse momento, o pedido fica guardado num ficheiro e a tarefa diária junta-o depois.
 - Proteção contra spam: campo escondido, tempo mínimo de preenchimento e limite de 5 pedidos por hora por endereço (o endereço IP não é guardado).
 
+## Versão em inglês
+
+- Todas as páginas públicas têm versão em inglês em `/en/`: `/en/` (início), `/en/restaurant-photography-lisbon`, `/en/wedding-photographer-lisbon`, `/en/portrait-photographer-lisbon`, `/en/brand-photography-lisbon`, `/en/about`, `/en/contact` e `/en/quote` (formulário). O botão PT/EN no menu troca de língua na mesma página.
+- Os textos em inglês estão em `admin/lib/i18n.php` (a página inicial usa o mesmo `index.html` com uma tabela de traduções; `tests/test_i18n.php` avisa se uma alteração ao `index.html` deixar texto por traduzir). Os textos mudados no Painel são os portugueses; os preços e a calculadora valem para as duas línguas.
+- Fotografias: no editor de cada foto há Título, Legenda e Descrição **em inglês**. Em branco, a página inglesa mostra o texto português (as legendas simples, como "Casais · Lisboa", são traduzidas sozinhas).
+- Os pedidos feitos em inglês chegam ao Painel com a origem a começar por `en:` (ou `/en/…`), para responder em inglês.
+- Cada página aponta para a sua tradução (`hreflang`) e o `sitemap.xml` lista os pares.
+
 ## Símbolo
 
 - O pequeno símbolo do site (✳) é desenhado (`marks.css`), não é um carácter: assim fica igual em iPhone e Android, que mostravam ✳ como emoji, cada um à sua maneira.
