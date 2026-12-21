@@ -13,6 +13,9 @@ DirectoryIndex index.php index.html
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
+  # One address for people, search engines and agents: www.juliapamplonaphoto.com -> juliapamplonaphoto.com.
+  RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+  RewriteRule ^ https://%1%{REQUEST_URI} [R=301,L]
   # Agents asking for Markdown get the Markdown version of the home page.
   RewriteCond %{HTTP:Accept} text/markdown [NC]
   RewriteRule ^(index\.(html|php))?$ markdown.php [L]

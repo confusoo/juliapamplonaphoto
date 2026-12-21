@@ -1,8 +1,6 @@
 // WebMCP: tools an AI agent running in the visitor's browser can use on this page.
 // Registered only when the browser offers navigator.modelContext; does nothing otherwise.
-(() => {
-  const mc = navigator.modelContext;
-  if (!mc || (typeof mc.registerTool !== 'function' && typeof mc.provideContext !== 'function')) return;
+const registerAgentTools = (mc) => {
 
   const INSTAGRAM = 'https://www.instagram.com/juliapamplona.photo/';
   const text = value => ({ content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }] });
@@ -88,4 +86,19 @@
   } catch (error) {
     console.warn('WebMCP tools not registered:', error);
   }
+};
+
+// Register at once if the browser (or an agent's extension) already offers navigator.modelContext,
+// otherwise again when the page has loaded and shortly after: some agents add it a moment later.
+(() => {
+  let done = false;
+  const tryRegister = () => {
+    const mc = navigator.modelContext;
+    if (done || !mc || (typeof mc.registerTool !== 'function' && typeof mc.provideContext !== 'function')) return;
+    done = true;
+    registerAgentTools(mc);
+  };
+  tryRegister();
+  window.addEventListener('load', tryRegister, { once: true });
+  [500, 2000].forEach(ms => setTimeout(tryRegister, ms));
 })();
